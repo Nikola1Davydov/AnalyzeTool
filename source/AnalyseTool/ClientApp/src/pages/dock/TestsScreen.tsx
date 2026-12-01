@@ -8,8 +8,10 @@ import {
   type ModelTestResult,
   type ModelTestRun,
   type ModelTestSuiteInfo,
+  type ModelTestTemplateId,
   modelTestCommands,
   modelTestsRanEvent,
+  modelTestTemplates,
 } from "../../api/modelTests";
 import { appQueryKey, useAppQuery } from "../../revit/hooks";
 import { appCommands } from "../../api/app";
@@ -181,7 +183,7 @@ export function TestFolderScreen({ folder, onOpen }: { folder: string; onOpen: (
         <Tile
           label="New suite"
           className="add"
-          title="One more suite in this folder: a C# file of example tests"
+          title="One more suite in this folder: a C# file of example tests, or a ready suite — Model health, Naming"
           icon={<span className="tile-icon add">+</span>}
           onClick={() => actions.openSheet(`New suite in ${found.name}`, <NewTestsForm extension={folder} />, "Create")}
         />
@@ -195,15 +197,29 @@ export function NewTestsForm({ extension, onCreated }: { extension?: string; onC
   const actions = useActions();
   const queryClient = useQueryClient();
   const [name, setName] = useState("");
+  const [template, setTemplate] = useState<ModelTestTemplateId>("example");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const chosen = modelTestTemplates.find((candidate) => candidate.id === template) ?? modelTestTemplates[0];
+
+  // A ready suite brings its name, until people type their own
+  function choose(next: ModelTestTemplateId) {
+    if (!name.trim() || modelTestTemplates.some((candidate) => candidate.name === name.trim())) {
+      setName(modelTestTemplates.find((candidate) => candidate.id === next)?.name ?? "");
+    }
+    setTemplate(next);
+  }
 
   async function create() {
     if (!name.trim() || busy) return;
     setBusy(true);
     setError(null);
     try {
-      const created = await bridge.invoke<ExtensionSummary>(modelTestCommands.CreateModelTestSuite, { name: name.trim(), extension } satisfies CreateModelTestSuiteRequest);
+      const created = await bridge.invoke<ExtensionSummary>(modelTestCommands.CreateModelTestSuite, {
+        name: name.trim(),
+        extension,
+        template,
+      } satisfies CreateModelTestSuiteRequest);
       await queryClient.invalidateQueries({ queryKey: appQueryKey });
       actions.closeSheet();
       actions.toast(extension ? `Suite «${name.trim()}» added — its examples are a file to edit` : `Folder «${created.name}» with its first suite`);
@@ -225,13 +241,24 @@ export function NewTestsForm({ extension, onCreated }: { extension?: string; onC
       }}
     >
       <label className="field">
+        <span>Start from</span>
+        <select value={template} onChange={(event) => choose(event.target.value as ModelTestTemplateId)}>
+          {modelTestTemplates.map((candidate) => (
+            <option key={candidate.id} value={candidate.id}>
+              {candidate.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="field">
         <span>{extension ? "Suite" : "Folder — a project"}</span>
         <input autoFocus value={name} onChange={(event) => setName(event.target.value)} placeholder={extension ? "Sheets" : "BEP Project X"} />
       </label>
       <p className="muted small">
+        {chosen.description}{" "}
         {extension
-          ? "One more C# file in this folder with three example tests: a rule on doors, a rule on rooms, a test of the whole model."
-          : "A folder with its first suite of three example tests. Open it in your editor or let an AI client change them: every save loads them again."}
+          ? "One more C# file in this folder."
+          : "A folder with this suite as its first. Open it in your editor or let an AI client change it: every save loads the tests again."}
       </p>
       {busy && <p className="muted small">Creating…</p>}
       {error && <p className="error small">{error}</p>}

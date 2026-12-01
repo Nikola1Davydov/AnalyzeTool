@@ -21,6 +21,13 @@ namespace AnalyseTool.Sdk.Testing
         /// <summary>The value is one of these, ignoring case.</summary>
         IValueRule<T> OneOf(params string[] values);
 
+        /// <summary>The value does not match the regular expression: what a standard forbids — <c>NotMatches(@"(?i)copy")</c>.
+        /// A blank value passes (leave it to <see cref="NotEmpty"/>).</summary>
+        IValueRule<T> NotMatches(string pattern);
+
+        /// <summary>The value is none of these, ignoring case: <c>NotOneOf("Room", "Unnamed")</c>.</summary>
+        IValueRule<T> NotOneOf(params string[] values);
+
         /// <summary>
         ///     The value is a number between the two, inclusive, in Revit's internal units: lengths in feet — write
         ///     <c>InRange(100.Mm(), 20000.Mm())</c> — areas in square feet (<c>1.M2()</c>), volumes in cubic feet (<c>0.5.M3()</c>), angles in radians (<c>45.Deg()</c>). The same suite checks the same

@@ -352,11 +352,24 @@ internal static class ModelTestEngine
 
         public void NotEmpty(Element element, string parameter)
         {
-            var value = recorder.Access.Read(element, ValueSource.Parameter, parameter);
-            var failure = new ValueCondition.NotEmpty().Fails(parameter, value);
+            NotEmpty(element, parameter, null);
+        }
+
+        public void NotEmpty(Element element, BuiltInParameter parameter)
+        {
+            // By its id, told by the name this Revit shows
+            NotEmpty(element, recorder.Access.Label(parameter), parameter);
+        }
+
+        private void NotEmpty(Element element, string label, BuiltInParameter? builtIn)
+        {
+            var value = recorder.Access.Read(element, ValueSource.Parameter, label, builtIn);
+            var failure = new ValueCondition.NotEmpty().Fails(label, value);
             if (failure is not null)
             {
-                recorder.Add("failed", failure, new Evidence { Element = element }, value);
+                // A built-in parameter keys its failure: several required parameters of one element stay apart in the baseline,
+                // whichever of them gets filled first
+                recorder.Add("failed", failure, new Evidence { Element = element, Key = builtIn?.ToString() }, value);
             }
         }
 

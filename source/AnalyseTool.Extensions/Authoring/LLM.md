@@ -826,13 +826,14 @@ public sealed class BepProjectX : IModelTestSuite
 | Builder | What it declares |
 | --- | --- |
 | `s.Elements(params BuiltInCategory[])`, `s.Elements<T>()` | The elements (instances; `Elements<WallType>()` for types). `.Where(e => …)` filters. |
-| `.Parameter(name \| BuiltInParameter)`, `.TypeParameter(…)`, `.TypeName()`, `.Value(label, e => …)` | A **rule** on one value. Conditions: `NotEmpty()`, `Equal(text)`, `Matches(regex)`, `OneOf(…)`, `InRange(min, max)` (in Revit's internal units: lengths in feet, so `InRange(100.Mm(), 20000.Mm())`, areas `1.M2()`, volumes `0.5.M3()`, angles `45.Deg()`; a failure shows the value in the project's units), `Unique()`. The first that fails is the message; a missing parameter fails every condition. |
+| `.Parameter(name \| BuiltInParameter)`, `.TypeParameter(…)`, `.TypeName()`, `.Value(label, e => …)` | A **rule** on one value. Conditions: `NotEmpty()`, `Equal(text)`, `Matches(regex)`, `OneOf(…)`, `NotMatches(regex)` and `NotOneOf(…)` (what a standard forbids — «Copy 1», «Generic», «Room»; a blank value passes them, `NotEmpty` catches it; Sdk 1.4+), `InRange(min, max)` (in Revit's internal units: lengths in feet, so `InRange(100.Mm(), 20000.Mm())`, areas `1.M2()`, volumes `0.5.M3()`, angles `45.Deg()`; a failure shows the value in the project's units), `Unique()`. The first that fails is the message; a missing parameter fails every condition. |
 | `.Check(name, (element, m) => …)` | Code per element. |
 | `s.Test(name, m => …)` | Code once for the model. |
 | `.Fix(label, e => …)`, `.FixValue(text)` | A repair for failing elements; it runs in one transaction AnalyseTool opens (one Ctrl+Z). |
 | `.Id(id)`, `.Name(name)`, `.Severity(…)`, `.Trait(name, value)`, `.Slow()`, `.Skip(reason)` | Options; call them last, they end the chain. |
 
-Inside a body, `m.Document` is the model, `m.Elements(…)` collects, `m.Assert` records failures — `True`, `NotEmpty`,
+Inside a body, `m.Document` is the model, `m.Elements(…)` collects, `m.Assert` records failures — `True`, `NotEmpty`
+(by name, or by `BuiltInParameter` in Sdk 1.4+: each parameter a case of its own),
 `Empty(items, message)` (each item fails; an element item is the failing element), `Fail`, `Inconclusive` — and an
 optional `Evidence { Element, Related, Point, Box, Key }` tells the page what to select and draw: with a `Box` or `Point`
 (where two solids overlap, where a gap is too small) **Highlight** draws only that place, in red;
@@ -852,7 +853,15 @@ Realistic display style does not show the highlight: Shaded, Consistent Colors o
   model), `inconclusive` (Revit could not tell), `skipped` (`.Skip`, or `.Slow()` in a run with `includeSlow: false`).
 - **Keep `Define` cheap**: it runs at every load and has no model. Collect in the lambdas.
 
-Over MCP: `CreateModelTestSuite { name }` (a folder `<id>.tests` with an example suite), `GetModelTests`, `RunModelTests { suite?,
+**Ready suites.** `CreateModelTestSuite { name, template }` starts a suite from a template, also offered by the
+pane's New folder / New suite: `example` (default: three tests, one of each kind), `model-health` (runs as it is on
+any model: Revit warnings and duplicates, links and CAD pinned, loaded and on relative paths, CAD not imported,
+levels and grids pinned, rooms placed and enclosed, empty sheets, views on no sheet, in-place families, one-element
+groups, what to purge, project information) and `naming` (no «Copy 1» or «(1)», no Generic or Default types placed,
+sheet, view, room, family and material names; the masks of an office are `.Skip(…)`ped until set). Read them as
+examples of every part of this section; every test has an `.Id`, so changing its name or rule keeps its baseline.
+
+Over MCP: `CreateModelTestSuite { name, template? }` (a folder `<id>.tests` with an example or ready suite), `GetModelTests`, `RunModelTests { suite?,
 tests?, trait?, elementIds?, includeSlow? }`, `GetModelTestResults`, `FixModelTestCases { testId, keys? }`,
 `AcceptModelTestFailures { testId, keys?, remove? }`. A good loop: write the test, run it, read what failed, refine
 the rule or offer the repair — then save a version.

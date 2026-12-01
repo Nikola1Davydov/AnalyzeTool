@@ -20,6 +20,10 @@ Read section **11. Model tests** of the guide (`GetAuthoringGuide`) before writi
    empty category proves nothing.
 2. **New project**: `CreateModelTestSuite { name }` → a folder `<id>.tests` with an example suite. **One more suite in a
    project**: `CreateModelTestSuite { name, extension: "<folder id>" }`. Existing ones: `GetModelTests`.
+   **Ready suites** — offer them before writing from scratch: `template: "model-health"` (any model: warnings,
+   duplicates, links and CAD, pinned levels and grids, rooms, empty sheets, views on no sheet, in-place families,
+   purge, project information) and `template: "naming"` (leftovers of copying, Generic types placed, sheet, view,
+   room, family and material names; the office masks are `.Skip`ped until the user gives theirs).
 3. Write the suite with `WriteExtensionFile { id, path: "src/<Class>.cs", content }`; the result carries compiler
    errors with file and line — fix until there are none.
 
@@ -57,7 +61,7 @@ Rules of thumb:
 
 - **`BuiltInCategory` / `BuiltInParameter` over names**: names depend on Revit's language («Mark» is «Kennzeichen»).
   A shared or project parameter has no built-in id — use its name exactly as `GetCategoryParameters` lists it.
-- Conditions: `NotEmpty`, `Equal`, `Matches(regex)`, `OneOf`, `InRange(min, max)` (in Revit's internal units — lengths in feet: `InRange(100.Mm(), 20000.Mm())`, areas `1.M2()`, volumes `0.5.M3()`, angles `45.Deg()` — never bare numbers),
+- Conditions: `NotEmpty`, `Equal`, `Matches(regex)`, `NotMatches(regex)` and `NotOneOf` (what a standard forbids: «Copy 1», «Generic»), `OneOf`, `InRange(min, max)` (in Revit's internal units — lengths in feet: `InRange(100.Mm(), 20000.Mm())`, areas `1.M2()`, volumes `0.5.M3()`, angles `45.Deg()` — never bare numbers),
   `Unique`. Options last: `.Name`, `.Id`, `.Severity`, `.Trait`, `.Slow()`, `.Skip(reason)`.
 - Give every test a readable `.Name(...)`; give a stable `.Id(...)` to a test whose rule may change — accepted
   failures are kept by id.

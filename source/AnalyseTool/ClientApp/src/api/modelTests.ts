@@ -226,4 +226,32 @@ export interface CreateModelTestSuiteRequest {
   description?: string | null;
   /** An existing folder to add the suite to; a new folder when absent. */
   extension?: string | null;
+  /** What the suite starts from: one of {@link modelTestTemplates}; the examples when absent. */
+  template?: ModelTestTemplateId | null;
 }
+
+/** The templates of CreateModelTestSuite (TestSuiteTemplates on the host): the examples first. */
+export const modelTestTemplates = [
+  {
+    id: "example",
+    label: "Examples",
+    name: "",
+    description: "Three example tests to change: a rule on doors, a rule on rooms, a test of the whole model.",
+  },
+  {
+    id: "model-health",
+    label: "Model health",
+    name: "Model health",
+    description:
+      "Ready to run on any model: Revit warnings and duplicates, links and CAD, levels and grids pinned, rooms, empty sheets, views on no sheet, in-place families, what to purge.",
+  },
+  {
+    id: "naming",
+    label: "Naming",
+    name: "Naming",
+    description:
+      "Names as a BIM standard wants them: no «Copy 1» or «(1)», no Generic types placed, sheet, view, room, family and material names. The masks of your office are skipped until you set them.",
+  },
+] as const;
+
+export type ModelTestTemplateId = (typeof modelTestTemplates)[number]["id"];

@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+- 🩺 **Ready suites of model tests**: New folder and New suite on the Tests tab start from **Model health** (warnings, duplicates, links and CAD, rooms, sheets, views, purge — runs on any model as it is) or **Naming** (no «Copy 1», no Generic types placed, names of sheets, views, rooms, families and materials), besides the examples.
+- 🧰 **Sdk 1.4**: `NotMatches` and `NotOneOf` for what a standard forbids, and `Assert.NotEmpty(element, BuiltInParameter)` in code tests.
+
 ## [2.1.0] / 2026-11-21
 
 - 🧪 **Model tests**: checks of the open model written as C#, like unit tests — rules on parameters, code per element or for the whole model. The pane has two tabs now, **Tools** and **Tests**: Tests runs them, shows every failing element, repairs it or accepts it into a baseline, so only new failures count. The counts above the list are filters too — tap **new** to see only what broke.

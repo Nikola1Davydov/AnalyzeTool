@@ -282,6 +282,10 @@ internal sealed partial class SuiteBuilder(SuiteDefinition suite, string extensi
 
         public IValueRule<T> OneOf(params string[] values) => With(new ValueCondition.OneOf(values));
 
+        public IValueRule<T> NotMatches(string pattern) => With(new ValueCondition.NotMatches(pattern));
+
+        public IValueRule<T> NotOneOf(params string[] values) => With(new ValueCondition.NotOneOf(values));
+
         public IValueRule<T> InRange(double min, double max) => With(new ValueCondition.InRange(Math.Min(min, max), Math.Max(min, max)));
 
         public IValueRule<T> Unique()

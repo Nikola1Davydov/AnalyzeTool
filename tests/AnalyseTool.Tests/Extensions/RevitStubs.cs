@@ -44,6 +44,17 @@ internal static class RevitStubs
                                public class XYZ {}
                                public class Outline {}
                                public class Parameter {}
+                               // The classes the ready suites (TestSuiteTemplates) collect: Define names them, their lambdas never run here
+                               public class View : Element {}
+                               public class ViewSheet : View {}
+                               public class Level : Element {}
+                               public class Grid : Element {}
+                               public class Group : Element {}
+                               public class Family : Element {}
+                               public class Material : Element {}
+                               public class ImportInstance : Element {}
+                               public class RevitLinkInstance : Element {}
+                               public class RevitLinkType : ElementType {}
                                public enum BuiltInCategory { INVALID = -1, OST_Walls = -2000011, OST_Doors = -2000023, OST_Windows = -2000014, OST_Rooms = -2000160, OST_StructuralFraming = -2001320 }
                                public enum BuiltInParameter { INVALID = -1, ALL_MODEL_MARK = -1001203, ROOM_NUMBER = -1006901 }
                                // Units of the Sdk's Units helpers: the same factors Revit converts with

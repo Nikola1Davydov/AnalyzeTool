@@ -137,6 +137,67 @@ public sealed class ModelTestEngineTests
     }
 
     [Test]
+    public async Task Rule_NotMatches_FailsWhatTheStandardForbids_BlankPasses_MissingFails()
+    {
+        var model = new FakeModel();
+        model.Add(1, BuiltInCategory.OST_Doors, parameters: ("View", "Level 1 Copy 1"));
+        model.Add(2, BuiltInCategory.OST_Doors, parameters: ("View", "Level 1"));
+        model.Add(3, BuiltInCategory.OST_Doors, parameters: ("View", ""));
+        model.Add(4, BuiltInCategory.OST_Doors);
+        var test = Define(s => s.Elements(BuiltInCategory.OST_Doors).Parameter("View").NotMatches(@"(?i)\bcopy\b")).Tests.Single();
+
+        var result = ModelTestEngine.Run(test, model, new HashSet<string>(), All, CancellationToken.None);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(test.Name).IsEqualTo(@"Doors · View · not matching (?i)\bcopy\b");
+            await Assert.That(result.Cases.Select(item => item.ElementId ?? 0)).IsEquivalentTo([1L, 4L]);
+            await Assert.That(result.Cases.Select(item => item.Message))
+                .IsEquivalentTo([@"«View» 'Level 1 Copy 1' matches (?i)\bcopy\b, which is not allowed", "«View» is missing"]);
+        }
+    }
+
+    [Test]
+    public async Task Rule_NotOneOf_FailsTheForbiddenValues_IgnoringCase()
+    {
+        var model = new FakeModel();
+        model.Add(1, BuiltInCategory.OST_Rooms, parameters: ("Name", "room"));
+        model.Add(2, BuiltInCategory.OST_Rooms, parameters: ("Name", "Office"));
+        model.Add(3, BuiltInCategory.OST_Rooms, parameters: ("Name", " Raum "));
+        var test = Define(s => s.Elements(BuiltInCategory.OST_Rooms).Parameter("Name").NotEmpty().NotOneOf("Room", "Raum")).Tests.Single();
+
+        var result = ModelTestEngine.Run(test, model, new HashSet<string>(), All, CancellationToken.None);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(test.Name).IsEqualTo("Rooms · Name · not empty, none of Room, Raum");
+            await Assert.That(result.Cases.Select(item => item.Message)).IsEquivalentTo(["«Name» is 'room', which is not allowed", "«Name» is ' Raum ', which is not allowed"]);
+        }
+    }
+
+    [Test]
+    public async Task Assert_NotEmpty_ByBuiltInParameter_NamesItAsRevit_AndKeysEachParameterApart()
+    {
+        var model = new FakeModel();
+        model.Add(1, BuiltInCategory.OST_Doors, "Type A", ("ALL_MODEL_MARK", ""), ("ROOM_NUMBER", null));
+        var test = Define(s => s.Test("Project", m =>
+        {
+            var element = model.ById(1);
+            m.Assert.NotEmpty(element, BuiltInParameter.ALL_MODEL_MARK);
+            m.Assert.NotEmpty(element, BuiltInParameter.ROOM_NUMBER);
+        })).Tests.Single();
+
+        var result = ModelTestEngine.Run(test, model, new HashSet<string>(), All, CancellationToken.None);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(result.Cases.Select(item => item.Message)).IsEquivalentTo(["«Mark» is empty", "«Number» is empty"]);
+            // Keyed by the parameter, not by the order: filling the first leaves the key of the second as it was
+            await Assert.That(result.Cases.Select(item => item.Key)).IsEquivalentTo(["uid-1||ALL_MODEL_MARK", "uid-1||ROOM_NUMBER"]);
+        }
+    }
+
+    [Test]
     public async Task Rule_BuiltInParameter_ReadsByIdAndNamesItAsRevitShowsIt()
     {
         var model = new FakeModel();

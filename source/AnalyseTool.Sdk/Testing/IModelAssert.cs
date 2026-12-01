@@ -14,6 +14,9 @@ namespace AnalyseTool.Sdk.Testing
         /// <summary>Fails when the parameter of the element is missing or blank.</summary>
         void NotEmpty(Element element, string parameter);
 
+        /// <summary>Fails when the built-in parameter of the element is missing or blank: the same in every language of Revit.</summary>
+        void NotEmpty(Element element, BuiltInParameter parameter);
+
         /// <summary>Fails once for every item: an element item is the failing element itself.</summary>
         void Empty<TItem>(IEnumerable<TItem> items, string message);
 
