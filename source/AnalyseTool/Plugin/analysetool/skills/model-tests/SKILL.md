@@ -20,6 +20,9 @@ Read section **11. Model tests** of the guide (`GetAuthoringGuide`) before writi
    empty category proves nothing.
 2. **New project**: `CreateModelTestSuite { name }` → a folder `<id>.tests` with an example suite. **One more suite in a
    project**: `CreateModelTestSuite { name, extension: "<folder id>" }`. Existing ones: `GetModelTests`.
+   **AnalyseTool comes with tests**: the folder «AnalyseTool» (`analysetool-tests`) holds Model health and Naming —
+   run them first on a model nobody has checked yet. It is read-only (updated with AnalyseTool); to adapt one, start
+   a suite of the user's own from its template.
    **Ready suites** — offer them before writing from scratch: `template: "model-health"` (any model: warnings,
    duplicates, links and CAD, pinned levels and grids, rooms, empty sheets, views on no sheet, in-place families,
    purge, project information) and `template: "naming"` (leftovers of copying, Generic types placed, sheet, view,

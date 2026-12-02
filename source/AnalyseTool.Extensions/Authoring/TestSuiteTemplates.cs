@@ -246,7 +246,7 @@ public static class TestSuiteTemplates
                          s.Elements<ViewSheet>()
                           .Where(sheet => !sheet.IsPlaceholder)
                           .Parameter(BuiltInParameter.SHEET_NUMBER).Matches(@"^[A-Z]{1,3}-\d{3}$")
-                          .Name("Sheet numbers follow the standard").Id("sheet-number").Skip("Set the sheet numbers of your standard, then delete this Skip");
+                          .Name("Sheet numbers follow the standard").Id("sheet-number").Skip("A mask of your office: set it in a suite of your own (New suite › Naming), then delete this Skip");
 
                          // ── Views ───────────────────────────────────────────────────────────────────────────────────
                          s.Elements<View>()
@@ -258,7 +258,7 @@ public static class TestSuiteTemplates
                          s.Elements<View>()
                           .Where(IsNamedView)
                           .Parameter(BuiltInParameter.VIEW_NAME).Matches(@"^(ARC|STR|MEP)_")
-                          .Name("View names start with the discipline").Id("view-prefix").Skip("Set the view names of your standard, then delete this Skip");
+                          .Name("View names start with the discipline").Id("view-prefix").Skip("A mask of your office: set it in a suite of your own (New suite › Naming), then delete this Skip");
 
                          // ── Types ───────────────────────────────────────────────────────────────────────────────────
                          // Checked on what is placed: an unused «Generic» type is Purge's business, a placed one is this test's
@@ -277,7 +277,7 @@ public static class TestSuiteTemplates
                          s.Elements<Family>()
                           .Where(family => !family.IsInPlace)
                           .Value("Family name", family => family.Name).Matches(@"^ACME_")
-                          .Name("Family names carry the office prefix").Id("family-prefix").Skip("Set the family prefix of your office, then delete this Skip");
+                          .Name("Family names carry the office prefix").Id("family-prefix").Skip("A mask of your office: set it in a suite of your own (New suite › Naming), then delete this Skip");
 
                          // ── Rooms ───────────────────────────────────────────────────────────────────────────────────
                          // «Room» is what Revit names a new room: add the word of your Revit (Raum, Pièce…)

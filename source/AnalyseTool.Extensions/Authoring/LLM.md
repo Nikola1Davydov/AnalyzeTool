@@ -853,6 +853,12 @@ Realistic display style does not show the highlight: Shaded, Consistent Colors o
   model), `inconclusive` (Revit could not tell), `skipped` (`.Skip`, or `.Slow()` in a run with `includeSlow: false`).
 - **Keep `Define` cheap**: it runs at every load and has no model. Collect in the lambdas.
 
+**The tests AnalyseTool comes with.** The folder **AnalyseTool** (id `analysetool-tests`,
+`extensions-dist\analysetool.tests`) holds the suites Model health and Naming. AnalyseTool writes it at start and
+updates it with itself: run it and accept its failures (its baseline is kept in the profile), but never write its
+files — an update undoes them, and the tools refuse. To change one of its tests, start a suite of the user's own
+from the same template.
+
 **Ready suites.** `CreateModelTestSuite { name, template }` starts a suite from a template, also offered by the
 pane's New folder / New suite: `example` (default: three tests, one of each kind), `model-health` (runs as it is on
 any model: Revit warnings and duplicates, links and CAD pinned, loaded and on relative paths, CAD not imported,

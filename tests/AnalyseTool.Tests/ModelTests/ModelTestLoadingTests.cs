@@ -1,5 +1,6 @@
 using System.IO;
 using AnalyseTool.Extensions.Authoring;
+using AnalyseTool.Extensions.Testing;
 using AnalyseTool.Hosting.Commands;
 using AnalyseTool.Tests.Extensions;
 
@@ -225,6 +226,51 @@ public sealed class ModelTestLoadingTests
 
         await Assert.That(create).Throws<CommandException>().WithMessageContaining("model-health");
         await Assert.That(Directory.EnumerateFileSystemEntries(environment.Paths.DevRoot)).IsEmpty();
+    }
+
+    [Test]
+    public async Task BundledTests_LoadAsTheFolderAnalyseTool_ReadOnly_WithTheirBaselineInTheProfile()
+    {
+        using var environment = new ExtensionTestEnvironment();
+
+        var written = BundledModelTests.Install(environment.Paths, "2.1.0");
+        await environment.Host.ReloadAllAsync(CancellationToken.None);
+
+        var suites = environment.Tests.GetSuites();
+        var add = async () => await environment.Manager.AddTestSuiteAsync(BundledModelTests.Id, "Mine", null, CancellationToken.None);
+        using (Assert.Multiple())
+        {
+            await Assert.That(written).IsTrue();
+            await Assert.That(suites.Select(suite => suite.Id)).IsEquivalentTo(["analysetool-tests.ModelHealth", "analysetool-tests.Naming"]);
+            await Assert.That(suites.All(suite => suite.ExtensionName == "AnalyseTool" && suite.ReadOnly)).IsTrue();
+            await Assert.That(suites.Sum(suite => suite.Tests.Count)).IsEqualTo(26);
+            await Assert.That(suites[0].Directory).StartsWith(environment.Paths.ManagedRoot);
+            // The user's suites go into folders of their own: the shipped one is AnalyseTool's
+            await Assert.That(add).Throws<CommandException>();
+        }
+    }
+
+    [Test]
+    public async Task BundledTests_AStartWithTheSameVersion_WritesNothing_AChangedOrStaleFileIsPutRight()
+    {
+        using var environment = new ExtensionTestEnvironment();
+        BundledModelTests.Install(environment.Paths, "2.1.0");
+        var folder = Path.Combine(environment.Paths.ManagedRoot, BundledModelTests.FolderName);
+        var health = Path.Combine(folder, "src", "ModelHealth.cs");
+
+        var again = BundledModelTests.Install(environment.Paths, "2.1.0");
+        File.WriteAllText(health, "// changed by hand");
+        File.WriteAllText(Path.Combine(folder, "src", "Dropped.cs"), "// a suite an older version had");
+        var repaired = BundledModelTests.Install(environment.Paths, "2.1.0");
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(again).IsFalse();
+            await Assert.That(repaired).IsTrue();
+            await Assert.That(File.ReadAllText(health)).Contains("public sealed class ModelHealth : IModelTestSuite");
+            await Assert.That(Directory.GetFiles(Path.Combine(folder, "src")).Select(Path.GetFileName)).IsEquivalentTo(["ModelHealth.cs", "Naming.cs"]);
+            await Assert.That(File.ReadAllText(Path.Combine(folder, "plugin.json"))).Contains("\"version\": \"2.1.0\"");
+        }
     }
 
     [Test]

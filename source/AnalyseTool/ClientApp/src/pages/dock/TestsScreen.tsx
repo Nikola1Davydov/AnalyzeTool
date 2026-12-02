@@ -20,14 +20,23 @@ import { EditContext } from "./edit";
 import { RunProgress, useRunProgress } from "../modelTests/RunProgress";
 import { Tile, TileIcon } from "./Tile";
 
-/** A folder of the Tests tab: an extension holding suites — a project, with as many suites as it likes. */
-export type TestFolder = { id: string; name: string; directory: string; suites: ModelTestSuiteInfo[] };
+/**
+ * A folder of the Tests tab: an extension holding suites — a project, with as many suites as it likes. A read-only one is
+ * installed: «AnalyseTool», the tests that come with it.
+ */
+export type TestFolder = { id: string; name: string; directory: string; suites: ModelTestSuiteInfo[]; readOnly: boolean };
 
 /** The suites grouped by the folder (extension) they live in, in the order the host lists them. */
 export function testFolders(list: ModelTestList | undefined): TestFolder[] {
   const folders = new Map<string, TestFolder>();
   for (const suite of list?.suites ?? []) {
-    const folder = folders.get(suite.extensionId) ?? { id: suite.extensionId, name: suite.extensionName ?? suite.extensionId, directory: suite.directory, suites: [] };
+    const folder = folders.get(suite.extensionId) ?? {
+      id: suite.extensionId,
+      name: suite.extensionName ?? suite.extensionId,
+      directory: suite.directory,
+      suites: [],
+      readOnly: !!suite.readOnly,
+    };
     folder.suites.push(suite);
     folders.set(suite.extensionId, folder);
   }
@@ -86,7 +95,7 @@ export function TestsScreen({ onOpen, onGuide }: { onOpen: (id: string) => void;
             <Tile
               key={folder.id}
               label={folder.name}
-              title={`${folder.name}\n${folder.suites.length} suite(s), ${count} test(s)${fresh ? `\n${fresh} new failure(s) in the latest run` : ""}`}
+              title={`${folder.name}${folder.readOnly ? " — installed with AnalyseTool" : ""}\n${folder.suites.length} suite(s), ${count} test(s)${fresh ? `\n${fresh} new failure(s) in the latest run` : ""}`}
               icon={
                 <span className="tile-icon folder-icon">
                   {folder.suites.slice(0, 4).map((suite) => (
@@ -96,9 +105,12 @@ export function TestsScreen({ onOpen, onGuide }: { onOpen: (id: string) => void;
               }
               className="folder"
               badge={fresh > 0 ? "failed" : null}
-              editing={edit.editing}
-              onEdit={edit.start}
-              onOpenFolder={{ title: "Open the folder (edit the tests with an AI tool)", onClick: () => openTestsFolder(folder.directory, actions) }}
+              editing={!folder.readOnly && edit.editing}
+              onEdit={folder.readOnly ? undefined : edit.start}
+              onOpenFolder={{
+                title: folder.readOnly ? "Open the folder: the tests AnalyseTool comes with, to read" : "Open the folder (edit the tests with an AI tool)",
+                onClick: () => openTestsFolder(folder.directory, actions),
+              }}
               onClick={() => onOpen(folder.id)}
             />
           );
@@ -180,14 +192,22 @@ export function TestFolderScreen({ folder, onOpen }: { folder: string; onOpen: (
             />
           );
         })}
-        <Tile
-          label="New suite"
-          className="add"
-          title="One more suite in this folder: a C# file of example tests, or a ready suite — Model health, Naming"
-          icon={<span className="tile-icon add">+</span>}
-          onClick={() => actions.openSheet(`New suite in ${found.name}`, <NewTestsForm extension={folder} />, "Create")}
-        />
+        {!found.readOnly && (
+          <Tile
+            label="New suite"
+            className="add"
+            title="One more suite in this folder: a C# file of example tests, or a ready suite — Model health, Naming"
+            icon={<span className="tile-icon add">+</span>}
+            onClick={() => actions.openSheet(`New suite in ${found.name}`, <NewTestsForm extension={folder} />, "Create")}
+          />
+        )}
       </div>
+      {found.readOnly && (
+        <p className="muted small center">
+          Installed with AnalyseTool and updated with it: run it and accept failures here. To change a test, make a suite of your own from it — New folder ›
+          Start from.
+        </p>
+      )}
     </>
   );
 }

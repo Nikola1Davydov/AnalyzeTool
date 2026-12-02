@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-- 🩺 **Ready suites of model tests**: New folder and New suite on the Tests tab start from **Model health** (warnings, duplicates, links and CAD, rooms, sheets, views, purge — runs on any model as it is) or **Naming** (no «Copy 1», no Generic types placed, names of sheets, views, rooms, families and materials), besides the examples.
+- 🩺 **AnalyseTool comes with model tests**: the folder **AnalyseTool** on the Tests tab holds **Model health** (warnings, duplicates, links and CAD, rooms, sheets, views, purge — runs on any model as it is) and **Naming** (no «Copy 1», no Generic types placed, names of sheets, views, rooms, families and materials). It updates with AnalyseTool and cannot be changed; New folder and New suite start a suite of your own from either.
 - 🧰 **Sdk 1.4**: `NotMatches` and `NotOneOf` for what a standard forbids, and `Assert.NotEmpty(element, BuiltInParameter)` in code tests.
 
 ## [2.1.0] / 2026-11-21

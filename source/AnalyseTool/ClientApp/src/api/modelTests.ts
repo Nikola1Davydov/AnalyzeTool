@@ -87,6 +87,8 @@ export interface ModelTestSuiteInfo {
   extensionName: string;
   directory: string;
   tests: ModelTestInfo[];
+  /** Installed with AnalyseTool (or a package): runs and accepts failures, but its files are not the user's to change. */
+  readOnly?: boolean;
 }
 
 export interface ModelTestList {

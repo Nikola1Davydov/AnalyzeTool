@@ -82,6 +82,8 @@ public sealed partial class ExtensionWatcher(ExtensionHost host, ExtensionPaths 
         await Task.Yield();
         try
         {
+            // The model tests AnalyseTool ships: written before the first load, as this version has them
+            InstallBundledTests();
             await host.ReloadAllAsync(stoppingToken).ConfigureAwait(false);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
@@ -190,6 +192,29 @@ public sealed partial class ExtensionWatcher(ExtensionHost host, ExtensionPaths 
             source.Dispose();
         }
     }
+
+    // A folder that cannot be written (a locked file, a full disk) keeps what an earlier start wrote: the tests still run
+    private void InstallBundledTests()
+    {
+        try
+        {
+            var version = typeof(ExtensionWatcher).Assembly.GetName().Version ?? new Version(1, 0, 0);
+            if (Testing.BundledModelTests.Install(paths, $"{version.Major}.{version.Minor}.{Math.Max(0, version.Build)}"))
+            {
+                LogBundledTestsInstalled(logger, Testing.BundledModelTests.FolderName);
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            LogBundledTestsFailed(logger, exception, Testing.BundledModelTests.FolderName);
+        }
+    }
+
+    [LoggerMessage(LogLevel.Information, "The model tests of AnalyseTool were written to {Folder}")]
+    private static partial void LogBundledTestsInstalled(ILogger logger, string folder);
+
+    [LoggerMessage(LogLevel.Warning, "The model tests of AnalyseTool could not be written to {Folder}")]
+    private static partial void LogBundledTestsFailed(ILogger logger, Exception exception, string folder);
 
     [LoggerMessage(LogLevel.Debug, "Extension folder {Folder} changed and was reloaded")]
     private static partial void LogReloaded(ILogger logger, string folder);

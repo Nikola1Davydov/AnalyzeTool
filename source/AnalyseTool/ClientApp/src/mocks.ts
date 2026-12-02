@@ -657,6 +657,19 @@ const testSuites: ModelTestList = {
         { id: "sikla-test.SiklaTest/sheet-numbers-are-unique", name: "Sheet numbers are unique", description: "Sheets · SHEET_NUMBER · not empty, unique", kind: "Rule", severity: "Error", traits: ["Discipline=Documentation"], slow: false, skip: null, file: "src\\SiklaTest.cs", line: 70, fix: null, categories: [{ name: "Sheets", api: "OST_Sheets" }], elementClass: null, parameter: { name: "Sheet Number", api: "SHEET_NUMBER" }, typeParameter: false, value: null, checks: "not empty, unique", filtered: false },
       ],
     },
+    // The tests AnalyseTool comes with: installed, read-only
+    {
+      id: "analysetool-tests.ModelHealth",
+      name: "Model health",
+      extensionId: "analysetool-tests",
+      extensionName: "AnalyseTool",
+      directory: "C:\\Users\\you\\AppData\\Local\\AnalyseTool\\extensions-dist\\analysetool.tests",
+      readOnly: true,
+      tests: [
+        { id: "analysetool-tests.ModelHealth/duplicate-instances", name: "No duplicate instances", description: "Whole model · code", kind: "Model", severity: "Error", traits: ["Kind=Health"], slow: false, skip: null, file: "src\\ModelHealth.cs", line: 20, fix: null, categories: [], elementClass: null, parameter: null, typeParameter: false, value: null, checks: null, filtered: false },
+        { id: "analysetool-tests.ModelHealth/levels-pinned", name: "Level is pinned", description: "Level · code", kind: "Check", severity: "Warning", traits: ["Kind=Health"], slow: false, skip: null, file: "src\\ModelHealth.cs", line: 72, fix: "Pin", categories: [], elementClass: "Level", parameter: null, typeParameter: false, value: null, checks: null, filtered: false },
+      ],
+    },
   ],
 };
 const testAccepted = new Set<string>(Array.from({ length: 6 }, (_, index) => `door-${500 + index}||`));
