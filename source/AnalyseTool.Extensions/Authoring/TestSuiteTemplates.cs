@@ -240,25 +240,25 @@ public static class TestSuiteTemplates
                          s.Elements<ViewSheet>()
                           .Where(sheet => !sheet.IsPlaceholder)
                           .Parameter(BuiltInParameter.SHEET_NAME).NotEmpty().NotOneOf("Unnamed").NotMatches(Leftovers)
-                          .Id("sheet-name");
+                          .Name("Sheet names are set, with no copy leftovers").Id("sheet-name");
 
                          // Your standard: A-101, S-201…
                          s.Elements<ViewSheet>()
                           .Where(sheet => !sheet.IsPlaceholder)
                           .Parameter(BuiltInParameter.SHEET_NUMBER).Matches(@"^[A-Z]{1,3}-\d{3}$")
-                          .Id("sheet-number").Skip("Set the sheet numbers of your standard, then delete this Skip");
+                          .Name("Sheet numbers follow the standard").Id("sheet-number").Skip("Set the sheet numbers of your standard, then delete this Skip");
 
                          // ── Views ───────────────────────────────────────────────────────────────────────────────────
                          s.Elements<View>()
                           .Where(IsNamedView)
                           .Parameter(BuiltInParameter.VIEW_NAME).NotMatches(Leftovers)
-                          .Id("view-name");
+                          .Name("View names have no copy leftovers").Id("view-name");
 
                          // Your standard: a discipline first — ARC_, STR_, MEP_…
                          s.Elements<View>()
                           .Where(IsNamedView)
                           .Parameter(BuiltInParameter.VIEW_NAME).Matches(@"^(ARC|STR|MEP)_")
-                          .Id("view-prefix").Skip("Set the view names of your standard, then delete this Skip");
+                          .Name("View names start with the discipline").Id("view-prefix").Skip("Set the view names of your standard, then delete this Skip");
 
                          // ── Types ───────────────────────────────────────────────────────────────────────────────────
                          // Checked on what is placed: an unused «Generic» type is Purge's business, a placed one is this test's
@@ -266,30 +266,30 @@ public static class TestSuiteTemplates
                                     BuiltInCategory.OST_Doors, BuiltInCategory.OST_Windows, BuiltInCategory.OST_Stairs, BuiltInCategory.OST_StairsRailing,
                                     BuiltInCategory.OST_Columns, BuiltInCategory.OST_StructuralColumns, BuiltInCategory.OST_StructuralFraming)
                           .TypeName().NotMatches(Leftovers).NotMatches(Defaults)
-                          .Id("type-name");
+                          .Name("Placed types are no copies and not Generic").Id("type-name");
 
                          // ── Families ────────────────────────────────────────────────────────────────────────────────
                          s.Elements<Family>()
                           .Value("Family name", family => family.Name).NotMatches(Leftovers)
-                          .Id("family-name");
+                          .Name("Family names have no copy leftovers").Id("family-name");
 
                          // Your standard: an office prefix — ACME_Door…
                          s.Elements<Family>()
                           .Where(family => !family.IsInPlace)
                           .Value("Family name", family => family.Name).Matches(@"^ACME_")
-                          .Id("family-prefix").Skip("Set the family prefix of your office, then delete this Skip");
+                          .Name("Family names carry the office prefix").Id("family-prefix").Skip("Set the family prefix of your office, then delete this Skip");
 
                          // ── Rooms ───────────────────────────────────────────────────────────────────────────────────
                          // «Room» is what Revit names a new room: add the word of your Revit (Raum, Pièce…)
                          s.Elements<Room>()
                           .Where(room => room.Area > 0)
                           .Parameter(BuiltInParameter.ROOM_NAME).NotEmpty().NotOneOf("Room", "Raum").NotMatches(Leftovers)
-                          .Id("room-name");
+                          .Name("Rooms have a name of their own").Id("room-name");
 
                          // ── Materials ───────────────────────────────────────────────────────────────────────────────
                          s.Elements<Material>()
                           .Value("Material name", material => material.Name).NotMatches(Leftovers)
-                          .Id("material-name").Severity(TestSeverity.Warning);
+                          .Name("Material names have no copy leftovers").Id("material-name").Severity(TestSeverity.Warning);
                      }
 
                      // Views people name: not templates, sheets, browsers or Revit's own «{3D}»
