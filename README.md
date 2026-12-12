@@ -6,15 +6,37 @@
 [![NuGet](https://img.shields.io/nuget/v/AnalyseTool.Sdk.svg?label=SDK)](https://www.nuget.org/packages/AnalyseTool.Sdk)
 [![LINKEDIN](https://img.shields.io/badge/LINKEDIN-_NikolaiDavydov-ff1414)](https://linkedin.com/in/nikolai-davydov-4359bba1)
 
-**Your own Revit buttons — C# that AnalyseTool compiles, with a version history each — and the AI you already use, working in Revit.**
+## Your Revit. Your AI. Your buttons.
 
-AnalyseTool is a free Revit add-in. It brings shared parameters and a printable parameter report, and it is a place for your
-own tools: a button is a folder with a C# file (and, if you like, a page); save the file and the button runs the new code.
-Claude Code, Codex, Cursor or any MCP client can read and change the model through AnalyseTool — and write buttons with you.
-**Model tests** check the open model like unit tests check code — required parameters, naming, ranges, clashes — with a
-baseline of accepted failures, so only what is new fails.
+**Ask Claude Code, Codex or any MCP client for a Revit tool — and get a button on your ribbon.**
+AnalyseTool is a free, open-source add-in for Revit 2025–2027.
 
-<p align="center"><img src="img/Overview.png" width="860" alt="Revit with the AnalyseTool ribbon tab — one button, Buttons — and the Buttons pane on the right: the folders AnalyseTool and test, New folder, the dock below" /></p>
+<p align="center">
+  <a href="https://github.com/Nikola1Davydov/AnalyzeTool/releases/latest"><b>⬇ Download — free</b></a> ·
+  <a href="https://analysetool-revit.netlify.app/">Website</a> ·
+  <a href="https://www.youtube.com/@AnalyseTool-Revit">Videos</a> ·
+  <a href="ONBOARDING.md">Build a button</a>
+</p>
+
+<p align="center"><img src="img/Pane.gif" width="860" alt="The pane in Revit: a folder opens, edit mode, ☆ flies a button into the dock, the button is dragged into another folder, a new folder starts with its first button" /></p>
+
+- **🤖 The AI you already use, inside Revit.** An MCP server runs in Revit: Claude Code, Codex, Cursor, VS Code or Claude
+  Desktop read and change the model — and write buttons with you. No model of ours, no cloud, only `localhost`.
+- **⚡ A button is one C# file.** No Visual Studio, no project, no DLL: AnalyseTool compiles it inside Revit. Save the
+  file and the button runs the new code; a compile error shows file and line and keeps the last good build.
+- **🕓 Nothing is lost.** Every button has its own version history: compare, restore, pin an older version — no git
+  knowledge needed.
+- **✅ Model tests.** Check the open model like unit tests check code — required parameters, naming, ranges,
+  clashes — with a baseline of accepted failures, so only what is new fails.
+- **📋 Useful from day one.** Shared parameters in one table, binding to categories, a printable A4 parameter report.
+
+|                         | AnalyseTool                    | pyRevit                  | Dynamo             | Classic add-in      |
+| ----------------------- | ------------------------------ | ------------------------ | ------------------ | ------------------- |
+| Language                | C# (full Revit API)            | Python (C# too)          | Visual graphs      | C#                  |
+| Edit → run              | save the file                  | save the file            | run the graph      | build, restart Revit |
+| Version history         | built in, per button           | your own git             | —                  | your own git        |
+| AI agents (MCP)         | built in                       | —                        | —                  | —                   |
+| Folder layout           | pyRevit's (`.tab\.panel\.pushbutton`) | ✓                  | —                  | —                   |
 
 ---
 
@@ -30,8 +52,6 @@ baseline of accepted failures, so only what is new fails.
 5. **(Optional) Model tests** — the **Tests** tab of the pane: **New folder** makes a folder of tests (`<name>.tests`)
    with an example suite; **Run** checks the model, every failure can be isolated, highlighted, repaired or accepted. The
    easiest way to write tests is to ask your AI client — the «?» on the tab explains the rest.
-
-YouTube: https://www.youtube.com/@AnalyseTool-Revit
 
 <details>
 <summary><b>Installation details, compatibility & troubleshooting</b></summary>
@@ -67,7 +87,7 @@ YouTube: https://www.youtube.com/@AnalyseTool-Revit
 
 **Buttons** opens the pane, laid out like the home screen of a phone — and it is the map of your ribbon:
 
-<p align="center"><img src="img/Pane.gif" width="860" alt="The pane in Revit: a folder opens, edit mode, ☆ flies a button into the dock, the button is dragged into another folder, a new folder starts with its first button" /></p>
+<p align="center"><img src="img/Overview.png" width="860" alt="Revit with the AnalyseTool ribbon tab — one button, Buttons — and the Buttons pane on the right: the folders AnalyseTool and test, New folder, the dock below" /></p>
 
 - **A folder is a tab of the Revit ribbon, its sections are the panels.** New folder, New button, + New panel — nothing to
   set by hand.
