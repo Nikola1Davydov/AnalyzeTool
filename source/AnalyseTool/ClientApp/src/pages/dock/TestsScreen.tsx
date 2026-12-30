@@ -16,6 +16,7 @@ import { appCommands } from "../../api/app";
 import { messageOf, SHEET_FORM, useActions } from "./Actions";
 import { EditContext } from "./edit";
 import { RunProgress, useRunProgress } from "../modelTests/RunProgress";
+import { describeNew, newBySeverity, type NewBySeverity } from "../modelTests/severity";
 import { Tile, TileIcon } from "./Tile";
 
 /** A folder of the Tests tab: an extension holding suites — a project, with as many suites as it likes. */
@@ -43,6 +44,11 @@ export function useTestFolders(enabled = true) {
   return useAppQuery<ModelTestList>(modelTestCommands.GetModelTests, null, { enabled });
 }
 
+/** The dot of a folder or a suite: red when something must be fixed, orange for warnings, none for infos. */
+function badgeOf(fresh: NewBySeverity) {
+  return fresh.Error ? "failing" : fresh.Warning ? "warning" : null;
+}
+
 /** The latest run, kept fresh: a run from an AI client or another window updates the badges here too. */
 function useLatestRun() {
   const queryClient = useQueryClient();
@@ -55,7 +61,7 @@ function useLatestRun() {
 
 /**
  * The first screen of the Tests tab, laid out like the folders of Tools: a project is a folder, its suites are inside. A tile
- * shows a red badge with the new failures of the latest run.
+ * shows a dot for the new failures of the latest run: red for errors, orange for warnings.
  */
 export function TestsScreen({ onOpen, onGuide }: { onOpen: (id: string) => void; onGuide: () => void }) {
   const actions = useActions();
@@ -77,14 +83,15 @@ export function TestsScreen({ onOpen, onGuide }: { onOpen: (id: string) => void;
       {tests.isError && <p className="error small">{messageOf(tests.error)}</p>}
       <div className="grid">
         {folders.map((folder) => {
-          const ids = folder.suites.flatMap((suite) => suite.tests.map((test) => test.id));
-          const fresh = ids.reduce((sum, id) => sum + (results.get(id)?.new ?? 0), 0);
-          const count = ids.length;
+          const own = folder.suites.flatMap((suite) => suite.tests);
+          const fresh = newBySeverity(own, (id) => results.get(id));
+          const news = describeNew(fresh);
+          const count = own.length;
           return (
             <Tile
               key={folder.id}
               label={folder.name}
-              title={`${folder.name}\n${folder.suites.length} suite(s), ${count} test(s)${fresh ? `\n${fresh} new failure(s) in the latest run` : ""}`}
+              title={`${folder.name}\n${folder.suites.length} suite(s), ${count} test(s)${news ? `\n${news} in the latest run` : ""}`}
               icon={
                 <span className="tile-icon folder-icon">
                   {folder.suites.slice(0, 4).map((suite) => (
@@ -93,7 +100,7 @@ export function TestsScreen({ onOpen, onGuide }: { onOpen: (id: string) => void;
                 </span>
               }
               className="folder"
-              badge={fresh > 0 ? "failed" : null}
+              badge={badgeOf(fresh)}
               editing={edit.editing}
               onEdit={edit.start}
               onOpenFolder={{ title: "Open the folder (edit the tests with an AI tool)", onClick: () => openTestsFolder(folder.directory, actions) }}
@@ -117,7 +124,7 @@ export function TestsScreen({ onOpen, onGuide }: { onOpen: (id: string) => void;
 }
 
 /**
- * A folder of tests, laid out like a folder of Tools: every suite a tile (a red badge for its new failures), «New suite»
+ * A folder of tests, laid out like a folder of Tools: every suite a tile (a dot for its new failures), «New suite»
  * last. ▶ Run folder runs every suite of the folder; a tile opens the tests of its suite.
  */
 export function TestFolderScreen({ folder, onOpen }: { folder: string; onOpen: (suite: string) => void }) {
@@ -136,8 +143,12 @@ export function TestFolderScreen({ folder, onOpen }: { folder: string; onOpen: (
     try {
       const run = await bridge.invoke<ModelTestRun>(modelTestCommands.RunModelTests, { suite: folder, includeSlow: true, trigger: "page" });
       queryClient.setQueryData(["modelTestResults"], run);
-      const fresh = run.totals.newCases;
-      actions.toast(fresh ? `${run.totals.failed} test(s) failing, ${fresh} new failure(s)` : `${run.totals.passed} of ${run.totals.tests} passed`, fresh ? "error" : "ok");
+      const ranResults = new Map(run.results.map((result) => [result.testId, result]));
+      const fresh = newBySeverity((found?.suites ?? []).flatMap((suite) => suite.tests), (id) => ranResults.get(id));
+      const news = describeNew(fresh);
+      // A run is red only for what must be fixed, or for a test that threw
+      const parts = [`${run.totals.passed} of ${run.totals.tests} passed`, news, run.totals.errors ? `${run.totals.errors} test(s) threw` : ""];
+      actions.toast(parts.filter(Boolean).join(" · "), fresh.Error || run.totals.errors ? "error" : "ok");
     } catch (failure) {
       actions.toast(messageOf(failure), "error");
     } finally {
@@ -146,7 +157,8 @@ export function TestFolderScreen({ folder, onOpen }: { folder: string; onOpen: (
   }
 
   if (!found) return <p className="muted small center">{tests.isPending ? "Loading…" : "This folder has no tests (any more)."}</p>;
-  const ran = found.suites.flatMap((suite) => suite.tests).map((test) => results.get(test.id)).filter((result): result is ModelTestResult => !!result);
+  const folderTests = found.suites.flatMap((suite) => suite.tests);
+  const ran = folderTests.map((test) => results.get(test.id)).filter((result): result is ModelTestResult => !!result);
   return (
     <>
       <div className="tests-folder-head">
@@ -155,7 +167,7 @@ export function TestFolderScreen({ folder, onOpen }: { folder: string; onOpen: (
         </button>
         <span className="muted small">
           {ran.length
-            ? `${ran.filter((result) => result.status === "passed").length} of ${ran.length} passed · ${ran.reduce((sum, result) => sum + result.new, 0)} new failures`
+            ? `${ran.filter((result) => result.status === "passed").length} of ${ran.length} passed · ${describeNew(newBySeverity(folderTests, (id) => results.get(id))) || "nothing new failed"}`
             : `${found.suites.length} suite(s), ${found.suites.reduce((sum, suite) => sum + suite.tests.length, 0)} test(s)`}
         </span>
       </div>
@@ -163,14 +175,15 @@ export function TestFolderScreen({ folder, onOpen }: { folder: string; onOpen: (
       <div className="grid">
         {found.suites.map((suite) => {
           const own = suite.tests.map((test) => results.get(test.id)).filter((result): result is ModelTestResult => !!result);
-          const fresh = own.reduce((sum, result) => sum + result.new, 0);
+          const fresh = newBySeverity(suite.tests, (id) => results.get(id));
+          const news = describeNew(fresh);
           return (
             <Tile
               key={suite.id}
               label={suite.name}
-              title={`${suite.name}\n${suite.tests.length} test(s)${own.length ? `\n${own.filter((result) => result.status === "passed").length} passed, ${fresh} new failure(s)` : ""}`}
+              title={`${suite.name}\n${suite.tests.length} test(s)${own.length ? `\n${own.filter((result) => result.status === "passed").length} passed${news ? `, ${news}` : ""}` : ""}`}
               icon={<TileIcon title={suite.name} />}
-              badge={fresh > 0 ? "failed" : null}
+              badge={badgeOf(fresh)}
               editing={edit.editing}
               onEdit={edit.start}
               onOpenFolder={{ title: "Open the folder of this suite", onClick: () => openTestsFolder(suite.directory, actions) }}

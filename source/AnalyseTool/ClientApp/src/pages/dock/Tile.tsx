@@ -54,7 +54,7 @@ export function Tile(props: {
   label: string;
   icon: ReactNode;
   title?: string;
-  badge?: "error" | "failed" | "locked" | null;
+  badge?: "error" | "failed" | "failing" | "warning" | "locked" | null;
   /** A tap on the badge: what is wrong (it does not run the button). */
   onBadge?: () => void;
   busy?: boolean;
@@ -179,6 +179,9 @@ export function Tile(props: {
               props.onBadge?.();
             }}
           />
+        )}
+        {(props.badge === "failing" || props.badge === "warning") && (
+          <span className={`tile-badge dot ${props.badge}`} title={props.badge === "failing" ? "New failures in the latest run" : "New warnings in the latest run"} />
         )}
         {props.badge === "locked" && <span className="tile-badge locked">🔒</span>}
         {props.busy && <span className="tile-busy" />}

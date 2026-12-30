@@ -850,6 +850,9 @@ Realistic display style does not show the highlight: Shaded, Consistent Colors o
   give a test whose name may change an `.Id("…")`. **Ask the user before accepting failures**: it hides them.
 - **Results.** `passed` means nothing *new* failed; `failed`, `error` (the test threw — a bug in the test, not the
   model), `inconclusive` (Revit could not tell), `skipped` (`.Skip`, or `.Slow()` in a run with `includeSlow: false`).
+- **Severity** says how loud a failure is: `TestSeverity.Error` (the default: must be fixed) is red, `Warning` (should be
+  fixed) orange, `Info` (worth knowing) blue without a mark on the tile. The page counts them apart and lists the worst
+  first. The status stays `failed` for all three: read `severity` from `GetModelTests` when you report a run.
 - **Keep `Define` cheap**: it runs at every load and has no model. Collect in the lambdas.
 
 Over MCP: `CreateModelTestSuite { name }` (a folder `<id>.tests` with an example suite), `GetModelTests`, `RunModelTests { suite?,

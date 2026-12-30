@@ -137,7 +137,8 @@ export function HowTestsWork() {
         is rolled back.
       </Step>
       <Step picture={<Glyph>✓ ✕</Glyph>} title="Passed, new failures, accepted, inconclusive">
-        A failure is one element (or a pair) that breaks the rule. Red: new. Accepted: known and agreed — it stays visible but does
+        A failure is one element (or a pair) that breaks the rule. A new one is as loud as its test: red — must be fixed, orange — a warning,
+        blue — only worth knowing. The author sets it with <span className="mono">.Severity(…)</span>; the worst come first. Accepted: known and agreed — it stays visible but does
         not fail the test. Inconclusive: Revit could not tell. An error is a bug in the test itself, with its file and line.
       </Step>
       <Step picture={<Glyph>ⓘ 👁</Glyph>} title="See the failing elements">

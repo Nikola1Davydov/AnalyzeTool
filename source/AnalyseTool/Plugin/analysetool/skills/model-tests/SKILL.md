@@ -73,6 +73,8 @@ Rules of thumb:
   and the counts join the trend.
 - Status: `passed` = nothing **new** failed (accepted failures do not count); `failed`; `error` = **the test threw —
   a bug in the test, fix the code**, not the model; `inconclusive`; `skipped`.
+- `failed` says nothing about how bad it is: `severity` (from `GetModelTests`) does. Report `Error` first, then `Warning`;
+  mention `Info` briefly.
 - Report to the user per test: what failed, how many elements, two or three examples with their `label` and `value`
   (`valueState`: `empty`, `missing` — no such parameter, `set`). Not a dump of every case.
 - Show them in Revit when it helps: `ShowElementsIn3D { elementIds }` (isolated in the active view; the view does not change) or

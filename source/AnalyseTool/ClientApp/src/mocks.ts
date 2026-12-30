@@ -644,6 +644,7 @@ const testSuites: ModelTestList = {
         { id: "bep-project-x.BepProjectX/swing-zone-is-free", name: "Swing zone is free", description: "Doors · code", kind: "Check", severity: "Warning", traits: ["Discipline=ARC"], slow: false, skip: null, file: "src\\BepProjectX.cs", line: 21, fix: null , categories: [], elementClass: null, parameter: null, typeParameter: false, value: null, checks: null, filtered: false },
         { id: "bep-project-x.BepProjectX/no-unplaced-rooms", name: "No unplaced rooms", description: "Whole model · code", kind: "Model", severity: "Error", traits: ["Discipline=ARC"], slow: false, skip: null, file: "src\\BepProjectX.cs", line: 28, fix: null , categories: [], elementClass: null, parameter: null, typeParameter: false, value: null, checks: null, filtered: false },
         { id: "bep-project-x.BepProjectX/ducts-do-not-hit-beams", name: "Ducts do not hit beams", description: "Duct Curves · code", kind: "Check", severity: "Error", traits: ["Discipline=MEP"], slow: true, skip: null, file: "src\\Clashes.cs", line: 9, fix: null , categories: [], elementClass: null, parameter: null, typeParameter: false, value: null, checks: null, filtered: false },
+        { id: "bep-project-x.BepProjectX/rooms-have-a-comment", name: "Rooms have a comment", description: "Room · Comments · not empty", kind: "Rule", severity: "Info", traits: ["Discipline=ARC"], slow: false, skip: null, file: "src\\BepProjectX.cs", line: 34, fix: null, categories: [], elementClass: "Room", parameter: { name: "Comments", api: "ALL_MODEL_INSTANCE_COMMENTS" }, typeParameter: false, value: null, checks: "not empty", filtered: false },
       ],
     },
     {
@@ -680,7 +681,7 @@ function testResult(testId: string, cases: ModelTestCase[], checked: number): Mo
 }
 
 function runTestsMock(request: RunModelTestsRequest): ModelTestRun {
-  const [doors, rooms, swing, unplaced, clashes] = testSuites.suites[0].tests;
+  const [doors, rooms, swing, unplaced, clashes, comments] = testSuites.suites[0].tests;
   const all: ModelTestResult[] = [
     testResult(doors.id, [
       ...Array.from({ length: 6 }, (_, index) => testCase(`door-${500 + index}||`, "failed", "«Fire Rating» is empty", 500 + index, `Doors · T30_Single 900 · ${500 + index}`, { value: null, valueState: "empty" })),
@@ -695,6 +696,7 @@ function runTestsMock(request: RunModelTestsRequest): ModelTestRun {
       testCase("door-420||", "inconclusive", "The geometry of the door could not be read", 420, "Doors · Imported DWG door · 420"),
     ], 210),
     testResult(unplaced.id, [], 1),
+    testResult(comments.id, [testCase("room-9||", "failed", "«Comments» is empty", 9, "Rooms · Technik · 0.15", { value: null, valueState: "empty" })], 64),
     request.includeSlow || request.tests?.includes(clashes.id)
       ? testResult(clashes.id, [testCase("duct-1|beam-2|", "failed", "Clash 40 mm with Structural Framing · HEA 200", 3001, "Ducts · Rectangular · 3001", { related: [4002] })], 88)
       : { ...testResult(clashes.id, [], 0), status: "skipped", skip: "Slow: runs when slow tests are included or the test is run on its own." },

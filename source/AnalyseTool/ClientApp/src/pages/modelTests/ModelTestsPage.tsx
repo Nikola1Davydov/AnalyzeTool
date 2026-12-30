@@ -6,9 +6,11 @@ import {
   ChevronRight16Regular,
   Cursor16Regular,
   Dismiss16Regular,
+  ErrorCircle16Regular,
   Eye16Regular,
   Play16Regular,
   Search16Regular,
+  Info16Filled,
   Info16Regular,
   ScanDash16Regular,
   Broom16Regular,
@@ -37,6 +39,7 @@ import {
   type ModelTestRun,
   type ModelTestSuiteInfo,
   type RunModelTestsRequest,
+  type TestSeverity,
   type TestStatus,
   modelTestCommands,
   modelTestsRanEvent,
@@ -47,6 +50,7 @@ import { plural, relativeTime } from "../../components/format";
 import { errorText, useNotify } from "../../components/notify";
 import { Empty, Page } from "../../components/Page";
 import { RunProgress, useRunProgress } from "./RunProgress";
+import { newBySeverity, severityText, toneOf, worstFirst } from "./severity";
 import { useAppQuery } from "../../revit/hooks";
 
 const SHOWN_CASES = 50;
@@ -54,7 +58,7 @@ const SHOWN_CASES = 50;
 type Selection = { testId: string; key: string | null };
 
 /** What a chip of the strip narrows the list to. */
-type StatusFilter = "passed" | "new" | "accepted" | "inconclusive";
+type StatusFilter = "passed" | "new" | "warning" | "info" | "accepted" | "inconclusive";
 
 /** The results the page shows: a full run replaces them, a partial one updates its tests. */
 function useResults() {
@@ -138,7 +142,11 @@ export function ModelTests({ layout, suite: only }: { layout: "page" | "pane"; s
         case "passed":
           return result?.status === "passed";
         case "new":
-          return (result?.new ?? 0) > 0;
+          return test.severity === "Error" && (result?.new ?? 0) > 0;
+        case "warning":
+          return test.severity === "Warning" && (result?.new ?? 0) > 0;
+        case "info":
+          return test.severity === "Info" && (result?.new ?? 0) > 0;
         case "accepted":
           return (result?.baseline ?? 0) > 0;
         case "inconclusive":
@@ -283,8 +291,9 @@ export function ModelTests({ layout, suite: only }: { layout: "page" | "pane"; s
     ? {
         tests: known.length,
         passed: known.filter((result) => result.status === "passed").length,
-        failed: known.filter((result) => result.status === "failed").length,
-        newCases: known.reduce((sum, result) => sum + result.new, 0),
+        // Failing counts what must be fixed; warnings and infos have their own counts
+        failed: scope.filter(({ test }) => test.severity === "Error" && byTest[test.id]?.status === "failed").length,
+        fresh: newBySeverity(scope.map(({ test }) => test), (id) => byTest[id]),
         baselineCases: known.reduce((sum, result) => sum + result.baseline, 0),
         inconclusiveCases: known.reduce((sum, result) => sum + result.inconclusive, 0),
       }
@@ -351,9 +360,19 @@ export function ModelTests({ layout, suite: only }: { layout: "page" | "pane"; s
               <FilterChip active={statusFilter === "passed"} title="Show only the tests that passed" onToggle={() => toggleFilter("passed")}>
                 <b>{totals ? `${totals.passed}/${totals.tests}` : "—"}</b> passed
               </FilterChip>
-              <FilterChip active={statusFilter === "new"} tone={totals?.newCases ? "error" : undefined} title="Show only the tests with new failures" onToggle={() => toggleFilter("new")}>
-                <b>{totals ? totals.newCases : "—"}</b> new
+              <FilterChip active={statusFilter === "new"} tone={totals?.fresh.Error ? "error" : undefined} title="Show only the tests with new failures that must be fixed" onToggle={() => toggleFilter("new")}>
+                <b>{totals ? totals.fresh.Error : "—"}</b> new
               </FilterChip>
+              {(!!totals?.fresh.Warning || statusFilter === "warning") && (
+                <FilterChip active={statusFilter === "warning"} tone="warning" title="Show only the tests of severity Warning with new failures" onToggle={() => toggleFilter("warning")}>
+                  <b>{totals?.fresh.Warning ?? 0}</b> {totals?.fresh.Warning === 1 ? "warning" : "warnings"}
+                </FilterChip>
+              )}
+              {(!!totals?.fresh.Info || statusFilter === "info") && (
+                <FilterChip active={statusFilter === "info"} tone="info" title="Show only the tests of severity Info with new failures" onToggle={() => toggleFilter("info")}>
+                  <b>{totals?.fresh.Info ?? 0}</b> info
+                </FilterChip>
+              )}
               <FilterChip active={statusFilter === "accepted"} title="Show only the tests with accepted failures" onToggle={() => toggleFilter("accepted")}>
                 <b>{totals ? totals.baselineCases : "—"}</b> accepted
               </FilterChip>
@@ -367,7 +386,9 @@ export function ModelTests({ layout, suite: only }: { layout: "page" | "pane"; s
           ) : (
           <div className="usage-tiles mt-tiles">
             <Tile label="Passed" value={totals ? `${totals.passed} of ${totals.tests}` : "—"} />
-            <Tile label="New failures" value={totals ? String(totals.newCases) : "—"} tone={totals?.newCases ? "error" : undefined} detail={totals ? `${plural(totals.failed, "test")} failing` : undefined} />
+            <Tile label="New failures" value={totals ? String(totals.fresh.Error) : "—"} tone={totals?.fresh.Error ? "error" : undefined} detail={totals ? `${plural(totals.failed, "test")} failing` : undefined} />
+            {!!totals?.fresh.Warning && <Tile label="New warnings" value={String(totals.fresh.Warning)} tone="warning" detail="should be fixed" />}
+            {!!totals?.fresh.Info && <Tile label="New info" value={String(totals.fresh.Info)} tone="info" detail="worth knowing" />}
             <Tile label="Accepted" value={totals ? String(totals.baselineCases) : "—"} detail="in the baseline" />
             <Tile label="Inconclusive" value={totals ? String(totals.inconclusiveCases) : "—"} tone={totals?.inconclusiveCases ? "warning" : undefined} />
             {run && run.trend.length > 1 && <Trend run={run} />}
@@ -392,7 +413,7 @@ export function ModelTests({ layout, suite: only }: { layout: "page" | "pane"; s
                     <span className="spacer" />
                     <Button size="small" appearance="subtle" icon={<Play16Regular />} disabled={running} onClick={() => void runTests({ suite: suite.id })} aria-label={`Run ${suite.name}`} />
                   </div>
-                  {suite.tests.map((test) => {
+                  {worstFirst(suite.tests, (id) => byTest[id]).map((test) => {
                     const result = byTest[test.id];
                     const open = expanded.has(test.id);
                     return (
@@ -405,7 +426,7 @@ export function ModelTests({ layout, suite: only }: { layout: "page" | "pane"; s
                           }}
                         >
                           {result?.cases.length ? open ? <ChevronDown16Regular /> : <ChevronRight16Regular /> : <span className="mt-chevron-space" />}
-                          <StatusIcon status={result?.status} />
+                          <StatusIcon status={result?.status} severity={test.severity} />
                           <span className="grow truncate">{test.name}</span>
                           <Counts result={result} test={test} />
                           {inline && (
@@ -448,7 +469,7 @@ export function ModelTests({ layout, suite: only }: { layout: "page" | "pane"; s
                                 className={`mt-row mt-case${selection?.key === item.key ? " selected" : ""}`}
                                 onClick={() => (inline ? toggleSelection({ testId: test.id, key: item.key }) : setSelection({ testId: test.id, key: item.key }))}
                               >
-                                <CaseIcon item={item} />
+                                <CaseIcon item={item} severity={test.severity} />
                                 <span className="grow truncate">{item.label ?? item.message}</span>
                                 {item.inBaseline && (
                                   <Badge size="small" appearance="tint" color="subtle">
@@ -594,7 +615,7 @@ function Details(props: {
           </Text>
         </>
       )}
-      {item && <div className={`mt-message ${item.status}`}>{item.message}</div>}
+      {item && <div className={`mt-message ${item.status === "failed" ? toneOf(test.severity) : item.status}`}>{item.message}</div>}
       <WhatItChecks test={test} item={item} />
 
       {test.file && (
@@ -752,6 +773,7 @@ function WhatItChecks({ test, item }: { test: ModelTestInfo; item?: ModelTestCas
   }
   if (test.checks) rows.push({ label: "Check", value: test.checks });
   if (test.kind !== "Rule") rows.push({ label: "Check", value: "Code" });
+  if (test.severity !== "Error") rows.push({ label: "Severity", value: severityText[test.severity] });
   if (test.filtered) rows.push({ label: "Filter", value: "Where(…) in code" });
   return (
     <dl className="mt-what">
@@ -766,7 +788,7 @@ function WhatItChecks({ test, item }: { test: ModelTestInfo; item?: ModelTestCas
 }
 
 /** A count of the strip that is also a filter: pressed, the list shows only its tests; pressed again, everything. */
-function FilterChip({ active, tone, title, onToggle, children }: { active: boolean; tone?: "error" | "warning"; title: string; onToggle: () => void; children: ReactNode }) {
+function FilterChip({ active, tone, title, onToggle, children }: { active: boolean; tone?: "error" | "warning" | "info"; title: string; onToggle: () => void; children: ReactNode }) {
   return (
     <button type="button" className={`mt-chip${tone ? ` ${tone}` : ""}${active ? " on" : ""}`} aria-pressed={active} title={title} onClick={onToggle}>
       {children}
@@ -820,12 +842,24 @@ function groupOf(result: ModelTestResult | undefined): Shown | null {
 /** A case, or the cases of a whole test at once (their places together). */
 type Shown = ModelTestCase & { boxes?: number[][]; points?: number[][] };
 
-function StatusIcon({ status }: { status: TestStatus | undefined }) {
+/** A failure, as loud as the severity of its test. */
+function FailureIcon({ severity }: { severity: TestSeverity }) {
+  switch (toneOf(severity)) {
+    case "info":
+      return <Info16Filled className="info-text" title="Failed — Info" />;
+    case "warning":
+      return <ErrorCircle16Regular className="warning-text" title="Failed — Warning" />;
+    default:
+      return <Dismiss16Regular className="error-text" title="Failed — Error" />;
+  }
+}
+
+function StatusIcon({ status, severity }: { status: TestStatus | undefined; severity: TestSeverity }) {
   switch (status) {
     case "passed":
       return <Checkmark16Regular className="added-text" />;
     case "failed":
-      return <Dismiss16Regular className="error-text" />;
+      return <FailureIcon severity={severity} />;
     case "error":
       return <Warning16Regular className="error-text" />;
     case "inconclusive":
@@ -835,18 +869,18 @@ function StatusIcon({ status }: { status: TestStatus | undefined }) {
   }
 }
 
-function CaseIcon({ item }: { item: ModelTestCase }) {
+function CaseIcon({ item, severity }: { item: ModelTestCase; severity: TestSeverity }) {
   if (item.inBaseline) return <Archive16Regular className="muted" />;
   if (item.status === "inconclusive") return <Warning16Regular className="warning-text" />;
   if (item.status === "error") return <Warning16Regular className="error-text" />;
-  return <Dismiss16Regular className="error-text" />;
+  return <FailureIcon severity={severity} />;
 }
 
 function Counts({ result, test }: { result: ModelTestResult | undefined; test: ModelTestInfo }) {
   if (!result) return <span className="mt-count muted">{test.skip ? "skip" : test.slow ? "slow" : ""}</span>;
   if (result.status === "skipped") return <span className="mt-count muted">skipped</span>;
   const parts = [];
-  if (result.new) parts.push(<span key="n" className="error-text">{result.new} new</span>);
+  if (result.new) parts.push(<span key="n" className={`${toneOf(test.severity)}-text`}>{result.new} new</span>);
   if (result.errors) parts.push(<span key="e" className="error-text">{result.errors} errors</span>);
   if (result.inconclusive) parts.push(<span key="i" className="warning-text">{result.inconclusive} ?</span>);
   if (result.baseline) parts.push(<span key="b" className="muted">{result.baseline} accepted</span>);
@@ -854,13 +888,13 @@ function Counts({ result, test }: { result: ModelTestResult | undefined; test: M
   return <span className="mt-count">{parts}</span>;
 }
 
-function Tile({ label, value, detail, tone }: { label: string; value: string; detail?: string; tone?: "error" | "warning" }) {
+function Tile({ label, value, detail, tone }: { label: string; value: string; detail?: string; tone?: "error" | "warning" | "info" }) {
   return (
     <div className="usage-tile">
       <Text size={200} className="muted">
         {label}
       </Text>
-      <Text size={500} weight="semibold" className={tone === "error" ? "error-text" : tone === "warning" ? "warning-text" : undefined}>
+      <Text size={500} weight="semibold" className={tone ? `${tone}-text` : undefined}>
         {value}
       </Text>
       {detail && <Text size={200}>{detail}</Text>}
@@ -873,7 +907,7 @@ function Sparkline({ run }: { run: ModelTestRun }) {
   const points = run.trend.slice(-12);
   const most = Math.max(1, ...points.map((point) => point.newCases));
   return (
-    <Tooltip content={`New failures, last ${points.length} full runs: ${points.map((point) => point.newCases).join(" → ")}`} relationship="description">
+    <Tooltip content={`New failures of every severity, last ${points.length} full runs: ${points.map((point) => point.newCases).join(" → ")}`} relationship="description">
       <span className="mt-spark">
         {points.map((point) => (
           <span key={point.at} style={{ height: `${Math.max(12, (point.newCases / most) * 100)}%` }} />
@@ -890,7 +924,7 @@ function Trend({ run }: { run: ModelTestRun }) {
   return (
     <div className="usage-tile">
       <Text size={200} className="muted">
-        New failures, last {points.length} runs
+        All new failures, last {points.length} runs
       </Text>
       <div className="mt-trend">
         {points.map((point) => (

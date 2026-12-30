@@ -1,5 +1,9 @@
 # Changelog
 
+## [2.2.0] / unreleased
+
+- 🚦 **The severity of a model test counts**: a failing `Error` is red, a `Warning` orange, an `Info` blue. They are counted apart, the worst tests come first, and a tile shows a red dot only for what must be fixed. Tests without a severity are errors, as before.
+
 ## [2.1.0] / 2026-11-21
 
 - 🧪 **Model tests**: checks of the open model written as C#, like unit tests — rules on parameters, code per element or for the whole model. The pane has two tabs now, **Tools** and **Tests**: Tests runs them, shows every failing element, repairs it or accepts it into a baseline, so only new failures count. The counts above the list are filters too — tap **new** to see only what broke.

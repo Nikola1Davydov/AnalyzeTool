@@ -1989,6 +1989,21 @@
   cursor: pointer;
 }
 
+/* Model tests of the latest run: red — something must be fixed, orange — warnings only */
+.tile-badge.dot {
+  width: 12px;
+  height: 12px;
+  min-width: 0;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--orange);
+  box-shadow: 0 0 0 2px var(--tile-background);
+}
+
+.tile-badge.dot.failing {
+  background: var(--red);
+}
+
 .tile-badge.error[role="button"] {
   cursor: pointer;
 }
