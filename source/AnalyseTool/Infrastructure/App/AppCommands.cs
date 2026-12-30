@@ -303,6 +303,7 @@ public static class AppWindows
             "/extensions/new" => ("AnalyseTool — New button", 560d, 720d),
             "/settings" => ("AnalyseTool — Settings", 720d, 780d),
             "/about" => ("AnalyseTool — About", 640d, 760d),
+            "/hatches" => ("AnalyseTool — Hatches", 1180d, 800d),
             "/statistics" => ("AnalyseTool — Statistics", 960d, 760d),
             _ when route.StartsWith("/extensions/", StringComparison.Ordinal) => ($"AnalyseTool — {route["/extensions/".Length..]}", 1200d, 800d),
             _ => ("AnalyseTool", 1000d, 700d)

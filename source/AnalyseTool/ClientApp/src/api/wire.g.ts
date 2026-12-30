@@ -324,6 +324,28 @@ export interface CreateExtensionRequest {
   tab?: string | null;
 }
 
+/** The input of `CreateFillPattern`. */
+export interface CreateFillPatternRequest {
+  /** The name of the pattern. */
+  name: string;
+  /** The families of parallel lines, in millimetres and degrees, as in a .pat file: a line through (originX, originY) at the angle, repeated every offset, its dashes moved by shift each time. segments: dash, gap, dash, gap …, all positive; empty for a solid line. Bricks 250 x 75: {angle 0, offset 75} and {angle 90, offset 125, shift 75, segments [75, 75]}. */
+  grids: HatchGrid[];
+  /** true: a model pattern, millimetres in the building. false (default): a drafting pattern, millimetres on paper. */
+  isModel?: boolean;
+  /** How a drafting pattern lies: View (default), Element or Readable. A model pattern always follows its element. */
+  orientation?: HatchOrientation;
+  /** Give the pattern of this name new lines instead of failing with fill_pattern_exists: everything that uses it changes. Ask the user first. */
+  overwrite?: boolean;
+}
+
+/** The result of `CreateFillPattern`. */
+export interface CreateFillPatternResult {
+  /** The pattern. */
+  pattern: FillPatternInfo;
+  /** It was there before and has new lines now. */
+  replaced: boolean;
+}
+
 /** Input of `CreateModelTestSuite`. */
 export interface CreateModelTestSuiteRequest {
   /** The name of the suite, e.g. 'BEP Project X'. */
@@ -334,6 +356,8 @@ export interface CreateModelTestSuiteRequest {
   description?: string | null;
   /** An existing folder (extension id) to add the suite to — a project holds many suites; a new folder when absent. */
   extension?: string | null;
+  /** Examples (default): three small tests to change; DocumentHealth: the usual checks of a model — warnings, CAD imports, in-place families, rooms, unused and duplicate types, views, sheets, links, file size. */
+  template?: ModelTestTemplate;
 }
 
 /** An element with all its parameters — the heavy, page-shaped listing of `GetDataByCategoryName`. */
@@ -633,6 +657,16 @@ export interface FamilyParameterInfo {
   unit?: string;
 }
 
+/** A fill pattern of the document. */
+export interface FillPatternInfo {
+  /** Its element id. */
+  id: number;
+  /** Its name. */
+  name: string;
+  /** A model pattern; else a drafting one. */
+  isModel: boolean;
+}
+
 /** Input of `FixModelTestCases`. */
 export interface FixModelTestCasesRequest {
   /** The full id of the test whose repair runs. */
@@ -782,6 +816,33 @@ export interface GitHubSourceRequest {
   /** The repository: owner/repo. */
   repository: string;
 }
+
+/** One family of parallel lines of a fill pattern, as a `.pat` file and Revit describe it. */
+export interface HatchGrid {
+  /** The direction of the lines, degrees from the horizontal. */
+  angle: number;
+  /** A point of the first line, where its first dash starts. */
+  originX: number;
+  /** See `OriginX`. */
+  originY: number;
+  /** How far the dashes of the next line move along it. */
+  shift: number;
+  /** The distance to the next line; not zero. */
+  offset: number;
+  /** Dash, gap, dash, gap …, all positive; a dash of 0 is a dot. Empty for a solid line. */
+  segments: number[];
+}
+
+/** A line piece in the plane of the view, millimetres. */
+export interface HatchLine {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+}
+
+/** How a drafting pattern lies on its element. */
+export type HatchOrientation = "View" | "Element" | "Readable";
 
 /** An imported or linked file instance. */
 export interface ImportInfo {
@@ -1186,6 +1247,9 @@ export interface ModelTestSuiteInfo {
   readOnly: boolean;
 }
 
+/** What a new suite of model tests starts with. */
+export type ModelTestTemplate = "Examples" | "DocumentHealth";
+
 /** The counts of a run. */
 export interface ModelTestTotals {
   tests: number;
@@ -1466,6 +1530,28 @@ export interface ParameterSetsResult {
   error?: string;
 }
 
+/** What a `.pat` file holds. */
+export interface PatContent {
+  /** The unit by `;%UNITS`; `null` when the file does not say it. */
+  millimetersPerUnit: number | null;
+  /** The patterns that could be read. */
+  patterns: PatPattern[];
+  /** What could not be read, with the line. */
+  problems: string[];
+}
+
+/** A pattern of a `.pat` file. */
+export interface PatPattern {
+  /** Its name. */
+  name: string;
+  /** The text after the name. */
+  description: string | null;
+  /** `true` for `;%TYPE=MODEL`. */
+  isModel: boolean;
+  /** Its lines, in the unit of the file. */
+  grids: HatchGrid[];
+}
+
 /** Input of `PinExtensionVersion`. */
 export interface PinExtensionVersionRequest {
   /** The id of the extension. */
@@ -1522,6 +1608,12 @@ export interface ProjectParameterDto {
 export interface ProjectParametersResult {
   /** The parameters by name. */
   parameters: ProjectParameterDto[];
+}
+
+/** The input of `ReadPatFile`. */
+export interface ReadPatFileRequest {
+  /** The full path of the .pat file. */
+  path: string;
 }
 
 /** Input of `ReloadExtensions`. */
@@ -1680,6 +1772,16 @@ export interface SelectElementsResult {
   selected: number;
   /** The ids that are not in the document. */
   missing: number[];
+}
+
+/** The result of `GetSelectedLines`. */
+export interface SelectedLines {
+  /** The lines, millimetres in the model, from their lower left corner; a curve comes in short pieces. */
+  lines: HatchLine[];
+  /** How many selected elements are no lines. */
+  ignored: number;
+  /** The scale of the view (50 for 1:50): a drafting pattern of the same look is that much smaller. */
+  viewScale: number;
 }
 
 /** The input of `SelectionInRevit`. */
@@ -2053,6 +2155,7 @@ export interface Commands {
   CountElementsByCategory: { request: void; response: CategoryCount[] };
   CreateExtension: { request: CreateExtensionRequest; response: ExtensionSummary };
   CreateExtensionFolder: { request: CreateExtensionFolderRequest; response: ExtensionSummary };
+  CreateFillPattern: { request: CreateFillPatternRequest; response: CreateFillPatternResult };
   CreateModelTestSuite: { request: CreateModelTestSuiteRequest; response: ExtensionSummary };
   DeleteExtensionFile: { request: ExtensionFileRequest; response: ExtensionSummary | null };
   FixModelTestCases: { request: FixModelTestCasesRequest; response: ModelTestFixResult };
@@ -2071,6 +2174,7 @@ export interface Commands {
   GetExtensionRoots: { request: void; response: ExtensionRoots };
   GetExtensionVersions: { request: ExtensionVersionsRequest; response: ExtensionVersions };
   GetExtensions: { request: void; response: ExtensionList };
+  GetFillPatterns: { request: void; response: FillPatternInfo[] };
   GetGitHubSources: { request: GetGitHubSourcesRequest; response: GitHubSource[] };
   GetLinksInRevit: { request: void; response: LinksResult };
   GetModelOverview: { request: void; response: ModelOverview };
@@ -2083,6 +2187,7 @@ export interface Commands {
   GetParameterSets: { request: void; response: ParameterSetsResult };
   GetProjectParameters: { request: void; response: ProjectParametersResult };
   GetRevitTheme: { request: void; response: RevitTheme };
+  GetSelectedLines: { request: void; response: SelectedLines };
   GetSelection: { request: GetSelectionRequest; response: SelectionSummary };
   GetSharedParameterFile: { request: GetSharedParameterFileRequest; response: SharedParameterFileData };
   GetTypeParameters: { request: GetTypeParametersRequest; response: TypeParametersResult };
@@ -2101,6 +2206,7 @@ export interface Commands {
   PinExtensionVersion: { request: PinExtensionVersionRequest; response: ExtensionSummary | null };
   PreviewGitHubSource: { request: PreviewGitHubSourceRequest; response: GitHubPreview };
   ReadExtensionFile: { request: ExtensionFileRequest; response: ExtensionFileContent };
+  ReadPatFile: { request: ReadPatFileRequest; response: PatContent };
   RefreshButtons: { request: void; response: null };
   ReloadExtensions: { request: ReloadExtensionsRequest; response: ExtensionList };
   RemoveExtension: { request: ExtensionRequest; response: RemoveExtensionResult };

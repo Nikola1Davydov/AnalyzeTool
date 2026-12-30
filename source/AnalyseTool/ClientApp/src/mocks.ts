@@ -16,6 +16,7 @@ import type {
 } from "./api/extensions";
 import type {
   DataElement,
+  FillPatternInfo,
   ParameterReportDto,
   ParameterSetDto,
   ProjectParameterDto,
@@ -70,6 +71,7 @@ const paneFolders: PaneFolder[] = [
     problems: [],
     buttons: [
       { ...paneButton("analysetool", "Parameters", g(0xe9f9), "OpenWindow", "The parameter report, the elements and the shared parameters."), offRibbon: true },
+      { ...paneButton("analysetool", "Hatches", g(0xeca5), "OpenWindow", "Makes fill patterns: from lines and dashes, drawn by hand, from a .pat file or from the lines selected in Revit."), offRibbon: true },
     ],
   },
   {
@@ -610,6 +612,7 @@ let sharedFile: SharedParameterFileData = {
   ),
 };
 
+let fillPatterns: FillPatternInfo[] = [{ id: 21, name: "Diagonal", isModel: false }];
 let projectParameters: ProjectParameterDto[] = [
   { id: 101, guid: guid(1), name: "Fire rating", isShared: true, bound: true, isInstance: true, dataType: "TEXT", group: "Identity Data", categories: ["Doors", "Walls"] },
   { id: 102, guid: guid(3), name: "Door number", isShared: true, bound: true, isInstance: true, dataType: "TEXT", group: "Identity Data", categories: ["Doors"] },
@@ -1312,6 +1315,34 @@ registerMocks({
     }
     return { ok: true, written: items.length, skipped: 0, error: null, warnings: [] };
   },
+
+  // ---- Hatches
+  GetFillPatterns: () => fillPatterns,
+  CreateFillPattern: (payload) => {
+    const { name, isModel } = payload as { name: string; isModel?: boolean };
+    const existing = fillPatterns.find((item) => item.name.toLowerCase() === name.toLowerCase() && item.isModel === !!isModel);
+    const pattern = existing ?? { id: 9000 + fillPatterns.length, name, isModel: !!isModel };
+    if (!existing) fillPatterns = [...fillPatterns, pattern];
+    return { pattern, replaced: !!existing };
+  },
+  ReadPatFile: () => ({
+    millimetersPerUnit: 1,
+    patterns: [
+      { name: "Stretcher bond", description: "250 x 75", isModel: true, grids: [{ angle: 0, originX: 0, originY: 0, shift: 0, offset: 75, segments: [] }, { angle: 90, originX: 0, originY: 0, shift: 75, offset: 125, segments: [75, 75] }] },
+      { name: "Insulation", description: null, isModel: false, grids: [{ angle: 60, originX: 0, originY: 0, shift: 0, offset: 3, segments: [4, 2] }] },
+    ],
+    problems: [],
+  }),
+  GetSelectedLines: () => ({
+    lines: [
+      { x1: 0, y1: 0, x2: 500, y2: 250 },
+      { x1: 500, y1: 250, x2: 0, y2: 500 },
+      { x1: 500, y1: 0, x2: 500, y2: 500 },
+      { x1: 125, y1: 250, x2: 375, y2: 250 },
+    ],
+    ignored: 0,
+    viewScale: 50,
+  }),
 
   // ---- Model tests
   GetModelTestStatistics: () => ({

@@ -1,12 +1,13 @@
 using AnalyseTool.Services.Actions;
 using AnalyseTool.Services.Elements;
+using AnalyseTool.Services.Hatches;
 using AnalyseTool.Services.SharedParameters;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace AnalyseTool.Infrastructure;
 
 /// <summary>
-///     Registers the services of the built-in feature slices (Elements, Actions, SharedParameters).
+///     Registers the services of the built-in feature slices (Elements, Actions, Hatches, SharedParameters).
 /// </summary>
 public static class ToolsRegistration
 {
@@ -28,6 +29,9 @@ public static class ToolsRegistration
             // Actions
             services.AddSingleton<ParameterWriteService>();
             services.AddSingleton<ViewActionsService>();
+
+            // Hatches
+            services.AddSingleton<FillPatternService>();
 
             // SharedParameters
             services.AddSingleton<ProjectParameterService>();

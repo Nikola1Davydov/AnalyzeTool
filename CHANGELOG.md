@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- 🧱 **Hatches**: a new button in the AnalyseTool folder makes fill patterns — from angle, spacing and dashes, drawn by hand in the preview where every line repeats at once, from the lines selected in Revit, or from a `.pat` file. Drafting or model; a hatch of the same name is replaced only after a question. AI clients can create them too.
+- 🩺 **Document health**: one tap on the Tests tab gives you 17 ready checks of a model — warnings, CAD imports, in-place families, unplaced rooms, unused and duplicate types, views off sheets, empty sheets, links, file size. It is a folder of your own: change a limit or drop a check in its C#.
 - 🧩 **Typed commands (Sdk 1.4)**: a command derives from `RevitTask<TRequest, TResult>` and gets its input ready to use; the schemas for AI clients come from the two types. New buttons start this way, existing commands keep working.
 - 🩹 **The result schema of your commands says what really comes back**: it promised camelCase names and enum texts while the answer has the C# names and numbers, so a strict AI client could reject the answer.
 - 🏢 **Rules for an organization**: IT sets them once by group policy or Intune, with the template `Policies\AnalyseTool.admx` next to the add-in — whether AI clients may connect and run any C#, whether users may have buttons of their own, whether and from whom buttons come from GitHub, and whether AnalyseTool looks for new versions. A locked setting says «Managed by your organization». Without rules everything stays as it was.
