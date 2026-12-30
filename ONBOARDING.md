@@ -10,6 +10,9 @@ and how to publish so your users get updates.
 
 ---
 
+> **Working examples to copy:** [AnalyseTool.FamilyManager](https://github.com/Nikola1Davydov/AnalyseTool.FamilyManager)
+> has one small button for every kind of button, model tests, a DLL extension, and a bigger tool written in Vue.
+
 ## 1. The mental model
 
 There are two kinds of extension, and they play different roles:

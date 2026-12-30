@@ -72,6 +72,21 @@ public sealed class GitHubSourceTests
     }
 
     [Test]
+    public async Task Preview_NamesTheEntriesOfAMenu()
+    {
+        using var shared = new Shared();
+        shared.GitHub.Push("Menu", new Dictionary<string, string>
+        {
+            ["Sheets.tab/Numbering.panel/Select.pulldown/Doors.pushbutton/bundle.json"] = """{ "command": "OpenWindow" }""",
+            ["Sheets.tab/Numbering.panel/Select.pulldown/Walls.pushbutton/bundle.json"] = """{ "command": "OpenWindow" }"""
+        });
+
+        var preview = await shared.Sources.PreviewAsync(Link, CancellationToken.None);
+
+        await Assert.That(preview.Folders.Single().Buttons).IsEquivalentTo(["Select › Doors", "Select › Walls"]);
+    }
+
+    [Test]
     public async Task Add_TheButtonRuns_AndTheFolderIsReadOnlyInThePane()
     {
         using var shared = new Shared();

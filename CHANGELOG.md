@@ -3,6 +3,8 @@
 ## [2.2.0] / unreleased
 
 - 🤝 **Buttons from GitHub**: profile › Packages and GitHub › **Add from GitHub…** takes the link to a public repository of tabs (or a branch or a folder of it), shows which buttons come and, once you trust the author, installs them — no git, no account. They only run here, their author changes them; when the repository has something newer, a dot on your initials and an **Update** button say so. The preview names what would not run: a DLL without a build for this Revit, a page that is not in the repository.
+- 📋 **The preview of a link names the entries of a menu** (`Select › Doors`) instead of the menu once per entry.
+- 🔗 **A button without code runs a built-in command**: `"command": "OpenWindow"` in a `bundle.json` works as it does in a `plugin.json`, and a button without C# no longer shows an error in a tab that has a `_shared` folder.
 - ⏳ **Pages in the pane get progress too**: `onProgress` and `signal` of `AT.invoke` work in a `dockable` page as they do in a window.
 - 🚦 **The severity of a model test counts**: a failing `Error` is red, a `Warning` orange, an `Info` blue. They are counted apart, the worst tests come first, and a tile shows a red dot only for what must be fixed. Tests without a severity are errors, as before.
 

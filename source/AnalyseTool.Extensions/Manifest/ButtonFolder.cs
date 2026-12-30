@@ -1,6 +1,7 @@
 using System.IO;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using AnalyseTool.Extensions.Authoring;
 
 namespace AnalyseTool.Extensions.Manifest;
@@ -167,7 +168,7 @@ public static class ButtonFolder
         var name = Text(entry["name"]) ?? Text(entry["title"]) ?? Bare(buttonDirectory);
         entry.Remove("title");
         entry["name"] = name;
-        if (Text(entry["command"]) is { } className && !className.Contains('.'))
+        if (Text(entry["command"]) is { } className && !className.Contains('.') && IsOwnCommand(buttonDirectory, className))
         {
             entry["command"] = $"{id}.{className}";
         }
@@ -257,16 +258,47 @@ public static class ButtonFolder
         WriteObject(path, button);
     }
 
-    /// <summary>The C# a button compiles: its own <c>*.cs</c> (subfolders too) and the tab's <c>_shared\</c>.</summary>
+    /// <summary>
+    ///     The C# a button compiles: its own <c>*.cs</c> (subfolders too) and the tab's <c>_shared\</c>. A button without C# of
+    ///     its own — a page, a built-in command — compiles nothing, unless its command is in <c>_shared\</c>.
+    /// </summary>
     public static IReadOnlyList<string> SourceFiles(string buttonDirectory)
     {
         var own = Directory.Exists(buttonDirectory)
-            ? Directory.GetFiles(buttonDirectory, "*.cs", SearchOption.AllDirectories).Where(file => !IsTooling(Path.GetRelativePath(buttonDirectory, file)))
+            ? Directory.GetFiles(buttonDirectory, "*.cs", SearchOption.AllDirectories).Where(file => !IsTooling(Path.GetRelativePath(buttonDirectory, file))).ToList()
             : [];
         var tab = TabDirectory(buttonDirectory);
         var shared = tab is null ? null : Path.Combine(tab, SharedFolder);
         var common = shared is not null && Directory.Exists(shared) ? Directory.GetFiles(shared, "*.cs", SearchOption.AllDirectories) : [];
+        if (own.Count == 0 && !(Text(ReadObject(Path.Combine(buttonDirectory, FileName))?["command"]) is { } command && Mentions(common, command)))
+        {
+            return [];
+        }
+
         return own.Concat(common).Order(StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    /// <summary>
+    ///     Whether a name without a dot is a command of the button: its C# names it. A name the C# does not know is a command
+    ///     of AnalyseTool itself (<c>OpenWindow</c>), as in plugin.json.
+    /// </summary>
+    private static bool IsOwnCommand(string buttonDirectory, string name)
+    {
+        return Mentions(SourceFiles(buttonDirectory), name);
+    }
+
+    private static bool Mentions(IEnumerable<string> files, string name)
+    {
+        var word = new Regex($@"\b{Regex.Escape(name)}\b");
+        try
+        {
+            return files.Any(file => word.IsMatch(File.ReadAllText(file)));
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // A file being saved: the button keeps its own name
+            return true;
+        }
     }
 
     /// <summary>What a panel or a pulldown holds, in order: its button and pulldown folders.</summary>

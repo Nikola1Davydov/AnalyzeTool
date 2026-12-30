@@ -318,7 +318,7 @@ public sealed class GitHubSources(GitHubClient github, ExtensionPaths paths, Ext
             .GroupBy(descriptor => descriptor.Tab?.Id ?? descriptor.Id, StringComparer.OrdinalIgnoreCase)
             .Select(group => new SharedFolder(
                 group.First().Tab?.Name ?? group.First().Manifest.Name ?? group.Key,
-                group.SelectMany(descriptor => descriptor.Manifest.Ui?.EffectiveButtons() ?? []).Select(button => Usage.ButtonUsageStore.Normalize(button.Name)).ToList(),
+                group.SelectMany(descriptor => descriptor.Manifest.Ui?.EffectiveButtons() ?? []).SelectMany(Names).ToList(),
                 group.First().Directory.EndsWith(ExtensionCatalog.TestsSuffix, StringComparison.OrdinalIgnoreCase)))
             .ToList();
 
@@ -357,6 +357,13 @@ public sealed class GitHubSources(GitHubClient github, ExtensionPaths paths, Ext
 
         notes.AddRange(problems.Select(problem => $"{Path.GetFileName(problem.Key)}: {problem.Value}"));
         return (folders, notes);
+    }
+
+    /// <summary>The names of a button as a person reads them: a menu gives one per entry, <c>Select › Doors</c>.</summary>
+    private static IEnumerable<string> Names(ExtensionButton button)
+    {
+        var name = Usage.ButtonUsageStore.Normalize(button.Name);
+        return button.Items is { Count: > 0 } items ? items.Select(item => $"{name} › {Usage.ButtonUsageStore.Normalize(item.Name)}") : [name];
     }
 
     /// <summary>The buttons of an extension that open a page file it does not have.</summary>
