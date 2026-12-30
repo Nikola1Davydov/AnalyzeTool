@@ -40,6 +40,7 @@ internal sealed class PageDriver
     private readonly List<string> _notes = [];
     private bool _loading;
     private bool _acceptDialogs;
+    private bool _typed;
     private int _next = 1;
 
     private PageDriver(CoreWebView2 core, Func<bool> busy)
@@ -94,6 +95,7 @@ internal sealed class PageDriver
     public async Task<PageSnapshot> ActAsync(PageAction action, CancellationToken cancellationToken)
     {
         _acceptDialogs = action.AcceptDialogs;
+        _typed = action.Kind is PageActionKind.Type or PageActionKind.Press;
         try
         {
             await (action.Kind switch
@@ -189,8 +191,11 @@ internal sealed class PageDriver
     {
         var end = DateTime.UtcNow + CallTimeout;
         var quiet = 0;
-        // Quiet three times in a row: a page often calls the next command with the answer of the last
-        while (quiet < 3)
+        // Quiet for a while, not once: a page often calls the next command with the answer of the last, and after typing it
+        // waits for the user to pause (300 to 500 ms) before it does anything
+        var enough = _typed ? 7 : 3;
+        _typed = false;
+        while (quiet < enough)
         {
             if (DateTime.UtcNow > end)
             {

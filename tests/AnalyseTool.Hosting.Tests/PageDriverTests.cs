@@ -20,6 +20,7 @@ public sealed class PageDriverTests
         <!doctype html><html><head><title>Rooms</title></head><body>
         <h1>Room sheets</h1><p>Two <b>levels</b> found.</p>
         <label>Prefix <input id="prefix" value="A-"></label>
+        <label>Search <input id="search"></label>
         <label>Day <input id="day" type="date"></label>
         <label>Level <select id="level"><option>EG</option><option>OG1</option></select></label>
         <label><input id="all" type="checkbox"> All rooms</label>
@@ -40,6 +41,7 @@ public sealed class PageDriverTests
           $('run').onclick = async (e) => { const r = await invoke('rooms.Run', { a: 1 }); out(`${e.isTrusted} ${$('prefix').value} ${changes} ${$('level').value} ${$('all').checked} ${$('day').value} ${r.payload}`); };
           $('settings').onclick = async () => { const r = await invoke('SetScriptingEnabled', { enabled: true }); out('settings: ' + r.error?.code); };
           $('delete').onclick = () => out(confirm('Delete 3 rooms?') ? 'deleted' : 'kept');
+          let timer; $('search').addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(async () => { await invoke('rooms.Find'); out('found ' + $('search').value); }, 450); });
           $('far').onclick = () => out('far clicked');
           $('broken').onclick = () => { throw new Error('kaput'); };
           $('prefix').addEventListener('keydown', (e) => { if (e.key === 'Enter') out('entered ' + $('prefix').value); });
@@ -93,6 +95,20 @@ public sealed class PageDriverTests
             await Assert.That(emptied.Content).Contains("textbox \"Prefix\" = \"\"");
             var far = await driver.ActAsync(new PageAction(PageActionKind.Click, Number(page, "Far away")), CancellationToken.None);
             await Assert.That(far.Content).Contains("far clicked");
+        });
+    }
+
+    [Test]
+    public async Task Act_TypingInAFieldThatWaitsForAPause_ReturnsTheNewAnswer()
+    {
+        await RunAsync(async (driver, _) =>
+        {
+            var page = await driver.ReadAsync(CancellationToken.None);
+            foreach (var text in new[] { "one", "two" })
+            {
+                var after = await driver.ActAsync(new PageAction(PageActionKind.Type, Number(page, "Search"), text), CancellationToken.None);
+                await Assert.That(after.Content).Contains("found " + text);
+            }
         });
     }
 
