@@ -56,15 +56,15 @@ public sealed class RunModelTests(ModelTestService service) : ICommand<RunModelT
     }
 }
 
-/// <summary>Returns the latest run.</summary>
+/// <summary>Returns the latest result of every test that ran.</summary>
 [McpTool(ReadOnly = true, Title = "Latest model test run")]
-[Command(Description = "Returns the latest run of model tests in this Revit session (as RunModelTests returned it), or null before the first run.")]
+[Command(Description = "Returns the latest results of the model tests on the active document in this Revit session, as RunModelTests returns them: the latest run, and for the tests it did not run what an earlier run found (at of each result says when). Null before the first run.")]
 public sealed class GetModelTestResults(ModelTestService service) : ICommand<ModelTestRun?>
 {
     /// <inheritdoc />
     public Task<ModelTestRun?> ExecuteAsync(CommandContext context)
     {
-        return Task.FromResult(service.LastRun);
+        return service.GetLatestAsync(context.CancellationToken);
     }
 }
 

@@ -313,15 +313,7 @@ public sealed partial class ExtensionManager
 
         var trash = Path.Combine(paths.ProfileRoot, "trash", $"{Path.GetFileName(tab.Directory)}-{DateTime.Now:yyyyMMdd-HHmmss}");
         Directory.CreateDirectory(Path.GetDirectoryName(trash)!);
-        try
-        {
-            MoveWithRetry(tab.Directory, trash);
-        }
-        catch (IOException)
-        {
-            CopyDirectory(tab.Directory, trash);
-            Directory.Delete(tab.Directory, true);
-        }
+        MoveOrCopy(tab.Directory, trash);
 
         return trash;
     }

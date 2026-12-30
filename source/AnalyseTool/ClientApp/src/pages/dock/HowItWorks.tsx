@@ -133,7 +133,7 @@ export function HowTestsWork() {
         tile opens its tests; ▶ Run folder runs every suite of the folder at once.
       </Step>
       <Step picture={<Glyph>▶</Glyph>} title="Run: nothing in the model changes">
-        «Run suite» checks the open model with every test; «Run failed» only what failed last time. Whatever a test does
+        «Run suite» checks the open model with every test; «Run failed» only what failed last time; <b>▶</b> on a test runs that one. Whatever a test does
         is rolled back.
       </Step>
       <Step picture={<Glyph>✓ ✕</Glyph>} title="Passed, new failures, accepted, inconclusive">
@@ -145,7 +145,7 @@ export function HowTestsWork() {
         <b>ⓘ</b> what the test checks and the element's value. <b>👁</b> isolates it in the view you are in, <b>Selection box</b> puts a
         section box around it. <b>Highlight</b> draws in red where it fails — the clash itself when the test found one, else the element —
         without touching the model; «Clear highlights»
-        removes it. On a test, the same buttons act on all its failures.
+        removes it. <b>ⓘ</b> on a test has the same buttons for all its failures.
       </Step>
       <Step picture={<Glyph>🔧</Glyph>} title="Repair or accept">
         A test that knows the fix shows its button (🔧 «Set Fire Rating to EI30», for example) — one Ctrl+Z undoes it. «Accept» writes the failure into the baseline of this model,

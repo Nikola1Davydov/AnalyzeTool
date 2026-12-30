@@ -33,6 +33,26 @@ public sealed class ModelTestUsageTests
         }
     }
 
+    [Test]
+    public async Task ARunOfOneSuite_KeepsTheResultsOfTheOthers()
+    {
+        var known = new HashSet<string> { "health/a", "health/b", "naming/a" };
+        var health = Run(Result("health/a", "failed", 2), Result("health/b", "passed", 0), Result("health/gone", "failed", 1)) with { Full = false };
+        var naming = Run(Result("naming/a", "passed", 0), Result("health/b", "failed", 3)) with { Full = false };
+
+        var latest = ModelTestService.Merge(health, naming, known);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(latest.At).IsEqualTo(naming.At);
+            await Assert.That(latest.Results.Select(result => $"{result.TestId} {result.Status}")).IsEquivalentTo(["health/a failed", "naming/a passed", "health/b failed"]);
+            await Assert.That(latest.Totals.Tests).IsEqualTo(3);
+            await Assert.That(latest.Totals.NewCases).IsEqualTo(5);
+            // A full run starts afresh
+            await Assert.That(ModelTestService.Merge(health, naming with { Full = true }, known).Results).HasCount(2);
+        }
+    }
+
     private static ModelTestRun Run(params ModelTestResult[] results)
     {
         return new ModelTestRun("Model", "key", DateTimeOffset.Now, 10, "page", true, new ModelTestTotals(results.Length, 0, 0, 0, 0, 0, 0, 0, 0), results, []);

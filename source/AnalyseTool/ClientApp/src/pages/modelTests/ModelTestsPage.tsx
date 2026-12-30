@@ -21,7 +21,6 @@ import {
   ArrowRepeatAll16Regular,
   Circle16Regular,
 } from "@fluentui/react-icons";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { bridge } from "revit-bridge";
 import { appCommands } from "../../api/app";
@@ -42,13 +41,13 @@ import {
   type TestSeverity,
   type TestStatus,
   modelTestCommands,
-  modelTestsRanEvent,
   extensionsChangedEvent,
 } from "../../api/modelTests";
 import { useConfirm } from "../../components/confirm";
 import { plural, relativeTime } from "../../components/format";
 import { errorText, useNotify } from "../../components/notify";
 import { Empty, Page } from "../../components/Page";
+import { useLatestRun } from "./latestRun";
 import { RunProgress, useRunProgress } from "./RunProgress";
 import { newBySeverity, severityText, toneOf, worstFirst } from "./severity";
 import { useAppQuery } from "../../revit/hooks";
@@ -65,10 +64,10 @@ type StatusFilter = "passed" | "new" | "warning" | "info" | "accepted" | "inconc
 function useResults() {
   const [state, setState] = useState<{ run: ModelTestRun | null; byTest: Record<string, ModelTestResult> }>({ run: null, byTest: {} });
   const apply = useCallback((run: ModelTestRun | null) => {
-    if (!run) return;
     setState((current) => {
+      if (!run) return { run: null, byTest: {} };
       if (current.run?.at === run.at) return current;
-      const byTest = run.full || current.run?.modelKey !== run.modelKey ? {} : { ...current.byTest };
+      const byTest = run.full || current.run?.modelKey !== run.modelKey || current.run.model !== run.model ? {} : { ...current.byTest };
       for (const result of run.results) byTest[result.testId] = result;
       return { run, byTest };
     });
@@ -86,15 +85,11 @@ export function ModelTestsPage() {
  * them as a page; the Tests tab of the pane shows the same, its actions in a row instead of beside a large title.
  */
 export function ModelTests({ layout, suite: only }: { layout: "page" | "pane"; suite?: string }) {
-  const queryClient = useQueryClient();
   const notify = useNotify();
   const confirm = useConfirm();
   const tests = useAppQuery<ModelTestList>(modelTestCommands.GetModelTests);
   const refetchTests = tests.refetch;
-  const latest = useQuery({
-    queryKey: ["modelTestResults"],
-    queryFn: ({ signal }) => bridge.invoke<ModelTestRun | null>(modelTestCommands.GetModelTestResults, null, { signal }),
-  });
+  const latest = useLatestRun();
   const { run, byTest, apply } = useResults();
   const progress = useRunProgress();
   const [running, setRunning] = useState(false);
@@ -105,7 +100,10 @@ export function ModelTests({ layout, suite: only }: { layout: "page" | "pane"; s
   const policy = usePolicy();
   const [newSuite, setNewSuite] = useState<string | null>(null);
 
-  useEffect(() => apply(latest.data ?? null), [latest.data, apply]);
+  // Not while they load: null says that nothing ran on this document yet
+  useEffect(() => {
+    if (latest.data !== undefined) apply(latest.data);
+  }, [latest.data, apply]);
 
   const runTests = useCallback(
     async (request: RunModelTestsRequest = {}) => {
@@ -122,8 +120,6 @@ export function ModelTests({ layout, suite: only }: { layout: "page" | "pane"; s
     [apply, notify],
   );
 
-  // A run from an AI client or another window shows here too; a saved test file reloads the list
-  useEffect(() => bridge.on(modelTestsRanEvent, () => void queryClient.invalidateQueries({ queryKey: ["modelTestResults"] })), [queryClient]);
   // Only a reload of the extensions (a saved test file): buttonsChanged also follows every click on a button
   useEffect(() => bridge.on(extensionsChangedEvent, () => void refetchTests()), [refetchTests]);
 
@@ -300,8 +296,14 @@ export function ModelTests({ layout, suite: only }: { layout: "page" | "pane"; s
         inconclusiveCases: known.reduce((sum, result) => sum + result.inconclusive, 0),
       }
     : undefined;
+  // Inside a suite the time is its own: the latest run may have been another suite's
+  const ranAt = known.map((result) => result.at ?? "").sort((a, b) => Date.parse(a) - Date.parse(b)).pop();
   const subtitle =
-        run ? (
+        run && only && ranAt !== run.at ? (
+          <>
+            {run.model} · {ranAt ? relativeTime(ranAt) : "not run yet"}
+          </>
+        ) : run ? (
           <>
             {run.model} · {relativeTime(run.at)} · {(run.milliseconds / 1000).toFixed(1)} s{run.trigger !== "page" ? ` · ${run.trigger}` : ""}
           </>
@@ -433,20 +435,13 @@ export function ModelTests({ layout, suite: only }: { layout: "page" | "pane"; s
                           <StatusIcon status={result?.status} severity={test.severity} />
                           <span className="grow truncate">{test.name}</span>
                           <Counts result={result} test={test} />
+                          <RowButton title="Run this test" disabled={running} onClick={() => void runTests({ tests: [test.id] })}>
+                            <Play16Regular />
+                          </RowButton>
                           {inline && (
                             <RowButton title="Details" onClick={() => toggleSelection({ testId: test.id, key: null })}>
                               <Info16Regular />
                             </RowButton>
-                          )}
-                          {groupOf(result) && (
-                            <>
-                              <RowButton title="Isolate every failing element in the active view" onClick={() => void show(groupOf(result)!, "3d")}>
-                                <Eye16Regular />
-                              </RowButton>
-                              <RowButton title="Selection box around every failing element" onClick={() => void show(groupOf(result)!, "box")}>
-                                <ScanDash16Regular />
-                              </RowButton>
-                            </>
                           )}
                         </div>
                         {inline && selected && selection?.testId === test.id && !selection.key && (
