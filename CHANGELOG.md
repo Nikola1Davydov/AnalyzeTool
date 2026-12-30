@@ -12,6 +12,7 @@
 - 🖱 **AI clients can use the pages of your buttons**: they open one in a window of its own, read it, click, type and take a picture, and you see a pointer do it — to try a button they wrote, for example. Off until you turn it on in profile › AI clients; never for buttons from GitHub or your organization, whose IT can forbid it.
 - 🪟 **Windows open in the middle of Revit**, not wherever Windows puts the next one.
 - 🔁 **AI clients check their own work with your model tests**, like unit tests in code: before and after they change the model. The plugin tells them to.
+- 📌 **Model health pins grids of several segments**: its repair failed on them.
 - ⚡ **Tests on chosen elements look only at those**, and a value that must be unique is still compared with the whole model.
 
 ## [2.2.0] / 2026-12-30

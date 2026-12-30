@@ -78,8 +78,8 @@ public sealed class ModelHealth : IModelTestSuite
          .Id("levels-pinned").Severity(TestSeverity.Warning);
 
         s.Elements<Grid>()
-         .Check("Grid is pinned", (grid, m) => m.Assert.True(grid.Pinned, "The grid is not pinned"))
-         .Fix("Pin", grid => grid.Pinned = true)
+         .Check("Grid is pinned", (grid, m) => m.Assert.True(Whole(grid).Pinned, "The grid is not pinned"))
+         .Fix("Pin", grid => Whole(grid).Pinned = true)
          .Id("grids-pinned").Severity(TestSeverity.Warning);
 
         // ── Rooms ───────────────────────────────────────────────────────────────────────────────────
@@ -211,6 +211,12 @@ public sealed class ModelHealth : IModelTestSuite
     private static bool IsDuplicate(FailureMessage warning)
     {
         return warning.GetFailureDefinitionId() == BuiltInFailures.OverlapFailures.DuplicateInstances;
+    }
+
+    // Revit pins a grid of several segments only as a whole, not a segment of it
+    private static Element Whole(Grid grid)
+    {
+        return grid.Document.GetElement(MultiSegmentGrid.GetMultiSegementGridId(grid)) ?? grid;
     }
 
     // A warning points at its elements; its text keeps two warnings of one element apart in the baseline
