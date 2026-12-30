@@ -648,16 +648,7 @@ public sealed partial class ExtensionManager(ExtensionHost host, ExtensionCatalo
         await host.UnloadAsync(id).ConfigureAwait(false);
         var trash = Path.Combine(paths.ProfileRoot, "trash", $"{ExtensionBuilder.AssemblyName(id)}-{DateTime.Now:yyyyMMdd-HHmmss}");
         Directory.CreateDirectory(Path.GetDirectoryName(trash)!);
-        try
-        {
-            Directory.Move(state.Descriptor.Directory, trash);
-        }
-        catch (IOException)
-        {
-            // Another volume (a network share): copy, then delete
-            CopyDirectory(state.Descriptor.Directory, trash);
-            Directory.Delete(state.Descriptor.Directory, true);
-        }
+        MoveOrCopy(state.Descriptor.Directory, trash);
 
         store.SetPinnedVersion(id, null);
         return trash;
@@ -880,6 +871,26 @@ public sealed partial class ExtensionManager(ExtensionHost host, ExtensionCatalo
         }
     }
 
+    /// <summary>Moves a folder; copies and deletes it when it cannot move: to another volume, or while a program holds a file of it.</summary>
+    internal static void MoveOrCopy(string from, string to)
+    {
+        try
+        {
+            if (string.Equals(Path.GetPathRoot(Path.GetFullPath(from)), Path.GetPathRoot(Path.GetFullPath(to)), StringComparison.OrdinalIgnoreCase))
+            {
+                MoveWithRetry(from, to);
+                return;
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+        }
+
+        CopyDirectory(from, to);
+        DeleteDirectory(from);
+    }
+
+    /// <summary>Deletes a folder with its read-only files: git makes its objects so.</summary>
     internal static void DeleteDirectory(string directory)
     {
         if (!Directory.Exists(directory))

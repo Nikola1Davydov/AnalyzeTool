@@ -276,6 +276,21 @@ public sealed class ExtensionLifecycleTests
     }
 
     [Test]
+    public async Task Remove_WhileAnotherProgramReadsAFile_LeavesNothingBehind()
+    {
+        using var environment = new ExtensionTestEnvironment();
+        var state = await environment.Manager.CreatePluginFolderAsync("Echo", "echo", null, ExtensionTemplate.Command, null, null, CancellationToken.None);
+        var directory = state.Descriptor.Directory;
+        // As an antivirus does: the folder cannot move, and the read-only files of git have to go one by one
+        await using var reader = new FileStream(Path.Combine(directory, "plugin.json"), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+
+        var movedTo = await environment.Manager.RemoveAsync("echo");
+
+        await Assert.That(Directory.Exists(directory)).IsFalse();
+        await Assert.That(environment.History.GetHistory(movedTo)).IsNotEmpty();
+    }
+
+    [Test]
     public async Task ReadFile_PathOutsideTheFolder_IsRefused()
     {
         using var environment = new ExtensionTestEnvironment();

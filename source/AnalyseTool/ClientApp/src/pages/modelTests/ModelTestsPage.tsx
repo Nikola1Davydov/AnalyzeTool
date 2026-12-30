@@ -433,20 +433,13 @@ export function ModelTests({ layout, suite: only }: { layout: "page" | "pane"; s
                           <StatusIcon status={result?.status} severity={test.severity} />
                           <span className="grow truncate">{test.name}</span>
                           <Counts result={result} test={test} />
+                          <RowButton title="Run this test" disabled={running} onClick={() => void runTests({ tests: [test.id] })}>
+                            <Play16Regular />
+                          </RowButton>
                           {inline && (
                             <RowButton title="Details" onClick={() => toggleSelection({ testId: test.id, key: null })}>
                               <Info16Regular />
                             </RowButton>
-                          )}
-                          {groupOf(result) && (
-                            <>
-                              <RowButton title="Isolate every failing element in the active view" onClick={() => void show(groupOf(result)!, "3d")}>
-                                <Eye16Regular />
-                              </RowButton>
-                              <RowButton title="Selection box around every failing element" onClick={() => void show(groupOf(result)!, "box")}>
-                                <ScanDash16Regular />
-                              </RowButton>
-                            </>
                           )}
                         </div>
                         {inline && selected && selection?.testId === test.id && !selection.key && (

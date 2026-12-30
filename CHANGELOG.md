@@ -19,6 +19,8 @@
 - 🌐 **An interrupted answer from GitHub is a note on that repository**, not an error for the whole list.
 - 🧩 **Commands in `_shared\` work for buttons that have only a page**, and «Move to…» takes the base classes of a command along.
 - 🤖 **A command that returns nothing is no longer a failed one** for strict AI clients.
+- ▶️ **Run one test from its row** in the list. Isolate and Selection box for all its failures are under ⓘ.
+- 🗑 **Removing a button or folder no longer stops halfway** when another program holds one of its files.
 
 ## [2.2.0] / 2026-12-30
 
