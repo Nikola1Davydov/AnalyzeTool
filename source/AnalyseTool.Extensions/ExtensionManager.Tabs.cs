@@ -362,12 +362,14 @@ public sealed partial class ExtensionManager
         Directory.CreateDirectory(directory);
         var remove = new List<string>();
         var hasCode = false;
-        foreach (var file in Catalog.ExtensionCatalog.GetSourceFiles(source.Directory))
+        var sources = Catalog.ExtensionCatalog.GetSourceFiles(source.Directory).Select(file => (File: file, Text: File.ReadAllText(file))).ToList();
+        var commands = Building.CommandClasses.Find(sources.Select(item => item.Text));
+        foreach (var (file, text) in sources)
         {
-            var text = File.ReadAllText(file);
             var declared = System.Text.RegularExpressions.Regex.Matches(text, @"\bclass\s+(\w+)").Select(match => match.Groups[1].Value).ToList();
             var mine = declared.Any(classes.Contains);
-            var helper = !text.Contains("RevitTask", StringComparison.Ordinal);
+            // A base class of commands is a helper too: only a file with another command stays behind
+            var helper = !declared.Any(commands.Contains);
             if (!mine && !helper)
             {
                 continue;

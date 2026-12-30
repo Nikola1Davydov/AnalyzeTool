@@ -303,6 +303,71 @@ public sealed class GitHubSourceTests
     }
 
     [Test]
+    [Arguments("2025/", "")]
+    [Arguments("tools/2025/", "")]
+    [Arguments("", "2025/")]
+    public async Task Repository_ABuildBelowAFolderNamedLikeAYear_IsNotTaken(string before, string inTab)
+    {
+        using var shared = new Shared();
+        var files = Button().ToDictionary(pair => before + pair.Key, pair => pair.Value);
+        files[$"{before}Sheets.tab/Numbering.panel/Renumber.pushbutton/{inTab}bin/2025/planted.dll"] = "x";
+        shared.GitHub.Push("With a build", files);
+
+        await shared.AddAsync();
+
+        await Assert.That(File.Exists(shared.Installed(Echo))).IsTrue();
+        await Assert.That(Directory.GetFiles(shared.Installed(""), "planted.dll", SearchOption.AllDirectories)).IsEmpty();
+    }
+
+    [Test]
+    public async Task Repository_TheYearFolderOfAnExtension_ComesWhole()
+    {
+        using var shared = new Shared();
+        var files = Button().ToDictionary(pair => pair.Key, pair => pair.Value);
+        files["Acme/plugin.json"] = """{ "schema": 2, "id": "acme", "name": "Acme", "version": "1.0.0", "entryAssembly": "Acme.dll", "build": "author" }""";
+        files["Acme/2025/Acme.dll"] = "x";
+        files["Acme/2025/bin/native.dll"] = "x";
+        files["Acme/bin/2025/planted.dll"] = "x";
+        shared.GitHub.Push("With a DLL", files);
+
+        await shared.AddAsync();
+
+        await Assert.That(File.Exists(shared.Installed("Acme/2025/bin/native.dll"))).IsTrue();
+        await Assert.That(Directory.Exists(shared.Installed("Acme/bin"))).IsFalse();
+    }
+
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task AnAnswerThatBreaksOff_IsANoteOnThatRepository(bool stalls)
+    {
+        using var shared = new Shared();
+        await shared.AddAsync();
+        shared.GitHub.Body = new BrokenStream(stalls);
+
+        var source = (await shared.Sources.ListAsync(true, CancellationToken.None)).Single();
+
+        await Assert.That(source.CheckError).IsNotNull();
+        shared.GitHub.Body = null;
+        await Assert.That((await shared.Sources.ListAsync(true, CancellationToken.None)).Single().CheckError).IsNull();
+    }
+
+    [Test]
+    public async Task APreviewWithoutAWorkFolder_DoesNotBlockTheNextOne()
+    {
+        using var shared = new Shared();
+        Directory.CreateDirectory(shared.Environment.Paths.GitHubRoot);
+        var work = Path.Combine(shared.Environment.Paths.GitHubRoot, ExtensionPaths.GitHubWorkFolder);
+        File.WriteAllText(work, "in the way");
+        await Assert.That(async () => { await shared.Sources.PreviewAsync(Link, CancellationToken.None); }).Throws<IOException>();
+        File.Delete(work);
+
+        var preview = await shared.Sources.PreviewAsync(Link, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(20));
+
+        await Assert.That(preview.Folders).HasSingleItem();
+    }
+
+    [Test]
     [Arguments("https://github.com/acme/buttons", "revit/buttons/")]
     [Arguments("https://github.com/acme/buttons/tree/main/revit/buttons", "revit/buttons/")]
     [Arguments("https://github.com/acme/buttons/tree/main/revit/Sheets.tab", "revit/")]
@@ -411,7 +476,7 @@ public sealed class GitHubSourceTests
         {
             Environment = new ExtensionTestEnvironment(policy);
             GitHub.Push("First", Button());
-            Sources = new GitHubSources(new GitHubClient(GitHub), Environment.Paths, Environment.Catalog, Environment.Host, Time);
+            Sources = new GitHubSources(new GitHubClient(GitHub) { AnswerLimit = TimeSpan.FromSeconds(1) }, Environment.Paths, Environment.Catalog, Environment.Host, Time);
         }
 
         public ExtensionTestEnvironment Environment { get; }
@@ -446,6 +511,27 @@ public sealed class GitHubSourceTests
         public override DateTimeOffset GetUtcNow() => Now;
     }
 
+    /// <summary>An answer whose connection breaks after the headers, or stays open and sends nothing.</summary>
+    private sealed class BrokenStream(bool stalls) : MemoryStream
+    {
+        public override bool CanSeek => false;
+
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            if (stalls)
+            {
+                await Task.Delay(Timeout.Infinite, cancellationToken);
+            }
+
+            throw new IOException("The connection was closed.");
+        }
+
+        public override async Task CopyToAsync(Stream destination, int bufferSize, CancellationToken cancellationToken)
+        {
+            await ReadAsync(Memory<byte>.Empty, cancellationToken);
+        }
+    }
+
     /// <summary>The repository acme/buttons: its commits, and the zip GitHub makes of each.</summary>
     private sealed class FakeGitHub : HttpMessageHandler
     {
@@ -455,6 +541,9 @@ public sealed class GitHubSourceTests
 
         /// <summary>Answers 403 with this many requests left.</summary>
         public string? Refuses { get; set; }
+
+        /// <summary>The body of the next answers about a commit, in place of a good one.</summary>
+        public Stream? Body { get; set; }
 
         /// <summary>How often the latest commit was asked for.</summary>
         public int Questions { get; private set; }
@@ -485,6 +574,11 @@ public sealed class GitHubSourceTests
                 var refused = new HttpResponseMessage(HttpStatusCode.Forbidden);
                 refused.Headers.Add("x-ratelimit-remaining", Refuses);
                 return Task.FromResult(refused);
+            }
+
+            if (address.Host == "api.github.com" && Body is not null)
+            {
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(Body) });
             }
 
             if (address.Host == "api.github.com" && address.AbsolutePath.StartsWith("/repos/acme/buttons/commits", StringComparison.Ordinal))

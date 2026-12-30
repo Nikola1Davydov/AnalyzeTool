@@ -23,6 +23,9 @@ public sealed class GitHubClient(HttpMessageHandler handler)
 
     private readonly HttpClient _http = new(handler, disposeHandler: false) { Timeout = TimeSpan.FromSeconds(30) };
 
+    /// <summary>How long the body of an answer may take after its headers; tests shorten it.</summary>
+    internal TimeSpan AnswerLimit { get; init; } = TimeSpan.FromSeconds(30);
+
     /// <summary>Gets the latest commit of the branch of a link — of its folder, when the link names one.</summary>
     public async Task<GitHubCommit> GetLatestAsync(GitHubLink link, CancellationToken cancellationToken)
     {
@@ -31,9 +34,12 @@ public sealed class GitHubClient(HttpMessageHandler handler)
             ? $"https://api.github.com/repos/{link.Repository}/commits/{branch}"
             : $"https://api.github.com/repos/{link.Repository}/commits?sha={branch}&path={Uri.EscapeDataString(link.Path)}&per_page=1";
         using var response = await SendAsync(address, "application/vnd.github+json", link, cancellationToken).ConfigureAwait(false);
+        // The time limit of HttpClient ends with the headers: the answer itself needs one of its own
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        limit.CancelAfter(AnswerLimit);
         try
         {
-            using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false));
+            using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(limit.Token).ConfigureAwait(false));
             var root = document.RootElement;
             if (root.ValueKind == JsonValueKind.Array)
             {
@@ -58,6 +64,14 @@ public sealed class GitHubClient(HttpMessageHandler handler)
                 ? value
                 : (DateTimeOffset?)null;
             return new GitHubCommit(id, message, at);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw Unavailable("GitHub did not answer in time.");
+        }
+        catch (Exception exception) when (exception is HttpRequestException or IOException)
+        {
+            throw Unavailable($"The answer from GitHub broke off: {exception.Message}");
         }
         catch (Exception exception) when (exception is JsonException or KeyNotFoundException or InvalidOperationException)
         {

@@ -14,6 +14,11 @@
 - 🔁 **AI clients check their own work with your model tests**, like unit tests in code: before and after they change the model. The plugin tells them to.
 - 📌 **Model health pins grids of several segments**: its repair failed on them.
 - ⚡ **Tests on chosen elements look only at those**, and a value that must be unique is still compared with the whole model.
+- 🛟 **One folder that cannot be read no longer stops all buttons**, and the folders of the organization load by themselves once their share is back.
+- 🔒 **A build hidden beside the C# of a GitHub button is never taken**, also below a folder named like a year.
+- 🌐 **An interrupted answer from GitHub is a note on that repository**, not an error for the whole list.
+- 🧩 **Commands in `_shared\` work for buttons that have only a page**, and «Move to…» takes the base classes of a command along.
+- 🤖 **A command that returns nothing is no longer a failed one** for strict AI clients.
 
 ## [2.2.0] / 2026-12-30
 

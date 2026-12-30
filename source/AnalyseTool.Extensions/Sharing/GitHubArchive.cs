@@ -24,6 +24,8 @@ internal static class GitHubArchive
         try
         {
             using var zip = ZipFile.OpenRead(zipPath);
+            var names = zip.Entries.Select(entry => entry.FullName.Replace('\\', '/')).ToList();
+            var extensions = ExtensionFolders(names, prefix);
             long total = 0;
             foreach (var entry in zip.Entries)
             {
@@ -36,7 +38,7 @@ internal static class GitHubArchive
 
                 var relative = name[(slash + 1 + prefix.Length)..];
                 var parts = relative.Split('/', StringSplitOptions.RemoveEmptyEntries);
-                if (parts.Length == 0 || IsSkipped(parts))
+                if (parts.Length == 0 || IsSkipped(parts, extensions))
                 {
                     continue;
                 }
@@ -110,12 +112,26 @@ internal static class GitHubArchive
         return ButtonFolder.IsTab(directory) || File.Exists(Path.Combine(directory, ExtensionManifest.FileName));
     }
 
-    private static bool IsSkipped(string[] parts)
+    /// <summary>The folders of the zip that hold a <c>plugin.json</c>, relative to what is taken; the root is the empty text.</summary>
+    private static HashSet<string> ExtensionFolders(IEnumerable<string> names, string prefix)
     {
-        foreach (var part in parts)
+        return names
+            .Select(name => name[(name.IndexOf('/') + 1)..])
+            .Where(name => name.StartsWith(prefix, StringComparison.Ordinal))
+            .Select(name => name[prefix.Length..].Split('/', StringSplitOptions.RemoveEmptyEntries))
+            .Where(parts => parts.Length > 0 && parts[^1].Equals(ExtensionManifest.FileName, StringComparison.OrdinalIgnoreCase))
+            .Select(parts => string.Join('/', parts[..^1]))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+    }
+
+    private static bool IsSkipped(string[] parts, HashSet<string> extensions)
+    {
+        for (var index = 0; index < parts.Length; index++)
         {
-            // <year>\ holds the DLLs an author built: everything in it is the extension
-            if (part.Length == 4 && part.All(char.IsAsciiDigit))
+            var part = parts[index];
+            // <year>\ beside a plugin.json holds the DLLs its author built: everything in it is the extension. Any other
+            // folder named like a year is no exception, and in a tab there is none: its buttons are C#
+            if (part.Length == 4 && part.All(char.IsAsciiDigit) && extensions.Contains(string.Join('/', parts[..index])) && !parts[..index].Any(ButtonFolder.IsTab))
             {
                 return false;
             }

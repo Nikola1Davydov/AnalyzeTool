@@ -273,6 +273,55 @@ public sealed class TabLayoutTests
     }
 
     [Test]
+    public async Task MoveToTab_TakesTheBaseClassOfACommandAlong_ButNoOtherCommand()
+    {
+        using var environment = new ExtensionTestEnvironment();
+        await environment.Manager.CreatePluginFolderAsync("Sheets", "sheets", null, ExtensionTemplate.Command, null, null, CancellationToken.None);
+        await environment.Manager.AddButtonAsync("sheets", "Sheet list", null, ExtensionTemplate.Command, CancellationToken.None);
+        var src = Path.Combine(environment.Host.GetState("sheets")!.Descriptor.Directory, "src");
+        File.WriteAllText(Path.Combine(src, "TaskBase.cs"), "using AnalyseTool.Sdk;\npublic abstract class TaskBase<T> : RevitTask<T>;\n");
+        File.WriteAllText(Path.Combine(src, "SheetList.cs"), Derived("SheetList"));
+        File.WriteAllText(Path.Combine(src, "Other.cs"), Derived("Other"));
+        var tab = await environment.Manager.CreateTabAsync("Tools", null, CancellationToken.None);
+
+        var moved = await environment.Manager.MoveToTabAsync("sheets", "Sheet list", tab.Id, "Lists", null, CancellationToken.None);
+
+        await Assert.That(moved.Errors).IsEmpty();
+        await Assert.That(moved.Commands).IsEquivalentTo(["tools.sheet-list.SheetList"]);
+        await Assert.That(File.Exists(Path.Combine(src, "TaskBase.cs"))).IsTrue();
+
+        static string Derived(string name) => $$"""
+            using AnalyseTool.Sdk;
+
+            public sealed class {{name}} : TaskBase<int>
+            {
+                protected override Task<int> ExecuteAsync(IRevitContext revitContext, CancellationToken cancellationToken) => Task.FromResult(1);
+            }
+            """;
+    }
+
+    [Test]
+    public async Task APageButton_HasTheCommandsOfShared_AndNothingToCompileWithoutOne()
+    {
+        using var environment = new ExtensionTestEnvironment();
+        var tab = Path.Combine(environment.Paths.DevRoot, "Sheets.tab");
+        var button = Path.Combine(tab, "Lists.panel", "Overview.pushbutton");
+        Directory.CreateDirectory(button);
+        Directory.CreateDirectory(Path.Combine(tab, "_shared"));
+        File.WriteAllText(Path.Combine(button, "index.html"), "<html></html>");
+        File.WriteAllText(Path.Combine(tab, "_shared", "Base.cs"), "using AnalyseTool.Sdk;\npublic abstract class TaskBase : RevitTask<int>;\n");
+
+        await environment.Host.ReloadAllAsync();
+        await Assert.That(environment.Host.GetState("sheets.overview")!.Errors).IsEmpty();
+        await Assert.That(ButtonFolder.SourceFiles(button)).IsEmpty();
+
+        File.WriteAllText(Path.Combine(tab, "_shared", "Echo.cs"), ExtensionTestEnvironment.EchoCommand());
+        await environment.Host.ReloadAllAsync();
+        await Assert.That(environment.Host.GetState("sheets.overview")!.Errors).IsEmpty();
+        await Assert.That(environment.Registry.Find("sheets.overview.Echo")).IsNotNull();
+    }
+
+    [Test]
     public async Task Pane_PutsTheUsersPluginJsonFolders_IntoOlderButtons()
     {
         using var environment = new ExtensionTestEnvironment();

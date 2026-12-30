@@ -43,6 +43,7 @@ internal sealed partial class McpTools(
     public const string RunCommandTool = "RunCommand";
 
     private static readonly Dictionary<string, JsonElement> NoArguments = [];
+    private static readonly JsonElement EmptyObject = JsonSerializer.SerializeToElement(new { });
 
     public ValueTask<ListToolsResult> ListToolsAsync(RequestContext<ListToolsRequestParams> request, CancellationToken cancellationToken)
     {
@@ -130,17 +131,23 @@ internal sealed partial class McpTools(
             };
         }
 
-        return Json(result.Value);
+        return Json(result.Value, entry.Tool.OutputSchema is not null);
     }
 
-    private CallToolResult Json(object? result)
+    private CallToolResult Json(object? result, bool hasOutputSchema = false)
     {
         var value = JsonSerializer.SerializeToElement(result, result?.GetType() ?? typeof(object), serializerOptions.Value);
         return new CallToolResult
         {
             Content = [new TextContentBlock { Text = value.GetRawText() }],
-            // Structured content must be an object; a list or a scalar stays text only
-            StructuredContent = value.ValueKind == JsonValueKind.Object ? value : null
+            // Structured content must be an object; a list or a scalar stays text only. A tool with an output schema must
+            // send one: without it a strict client takes a command that ran and returned nothing for a failed one
+            StructuredContent = value.ValueKind switch
+            {
+                JsonValueKind.Object => value,
+                JsonValueKind.Null when hasOutputSchema => EmptyObject,
+                _ => null
+            }
         };
     }
 

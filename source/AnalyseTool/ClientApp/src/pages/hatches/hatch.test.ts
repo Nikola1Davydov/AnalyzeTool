@@ -86,6 +86,11 @@ test("dashes as typed", () => {
   assert.equal(parseDashes("10"), null);
   assert.equal(parseDashes("10 -5"), null);
   assert.equal(parseDashes("10 0"), null);
+  // A decimal comma, as in the number fields; what could be either is no list
+  assert.deepEqual(parseDashes("2,5 1,5"), [2.5, 1.5]);
+  assert.deepEqual(parseDashes("2,5, 1.5; 3 , 4"), [2.5, 1.5, 3, 4]);
+  assert.equal(parseDashes("2,5,1,5"), null);
+  assert.equal(parseDashes("10,5"), null);
 });
 
 test("a frame around the tile is two solid families, not four", () => {

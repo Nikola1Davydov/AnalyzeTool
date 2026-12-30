@@ -148,7 +148,8 @@ export function HatchesPage() {
     setZoom(1);
     if (!pattern) return;
     setName(pattern.name);
-    setIsModel(pattern.isModel);
+    // Not setIsModel: a drawing taken from Revit is resized with the kind
+    changeTarget(pattern.isModel);
   }
 
   async function openPat() {
