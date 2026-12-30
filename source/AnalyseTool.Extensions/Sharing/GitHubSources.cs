@@ -108,16 +108,21 @@ public sealed class GitHubSources(GitHubClient github, ExtensionPaths paths, Ext
         var link = Allowed(GitHubLink.Parse(text));
         var commit = await github.GetLatestAsync(link, cancellationToken).ConfigureAwait(false);
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
-        var work = NewWorkFolder();
+        string? work = null;
         try
         {
+            work = NewWorkFolder();
             var (staged, empty) = await StageAsync(link, commit.Id, work, cancellationToken).ConfigureAwait(false);
             var (folders, notes) = Contents(staged, link, empty);
             return new GitHubPreview(link.Repository, link.Url, commit.Id, commit.Message, commit.At, folders, notes, Find(Read(), link.Repository) is not null);
         }
         finally
         {
-            Discard(work);
+            if (work is not null)
+            {
+                Discard(work);
+            }
+
             _gate.Release();
         }
     }

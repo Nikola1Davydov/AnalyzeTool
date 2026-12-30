@@ -1,3 +1,4 @@
+import { bundledTestsId } from "../../api/modelTests";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { bridge } from "revit-bridge";
 import { browseFile, openPath } from "../../api/app";
@@ -31,7 +32,7 @@ export function PackagesScreen() {
     queryKey: ["packages"],
     queryFn: ({ signal }) => bridge.invoke<ExtensionList>(extensionCommands.GetExtensions, null, { signal }),
   });
-  const packages = (list.data?.extensions ?? []).filter((extension) => extension.zone === "Managed");
+  const packages = (list.data?.extensions ?? []).filter((extension) => extension.zone === "Managed" && extension.id !== bundledTestsId);
 
   const install = useMutation({
     mutationFn: (request: InstallExtensionPackageRequest) => bridge.invoke<PackageInstallResult>(extensionCommands.InstallExtensionPackage, request),

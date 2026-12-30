@@ -108,7 +108,7 @@ public sealed class ExtensionLifecycleTests
 
                 public sealed class Request { public string Text { get; set; } = "a"; public int Times { get; set; } = 2; public Mode Mode { get; set; } [JsonProperty("other_name")] public string? Other { get; set; } }
 
-                public sealed class Result { public string Text { get; set; } = ""; public Mode Mode { get; set; } public Side Side { get; set; } [JsonProperty("id")] public int Number { get; set; } [JsonIgnore] public int Hidden { get; set; } }
+                public sealed class Result { public required string Text { get; set; } = ""; public Mode Mode { get; set; } public Side Side { get; set; } [JsonProperty("id")] public int Number { get; set; } [JsonIgnore] public int Hidden { get; set; } }
             }
 
             public enum Mode { Slow, Fast }
@@ -139,6 +139,8 @@ public sealed class ExtensionLifecycleTests
             await Assert.That(input.GetProperty("mode").GetProperty("enum").GetArrayLength()).IsEqualTo(2);
             // An MCP client checks the result against the schema: the same names, and enums as they are written
             await Assert.That(output.EnumerateObject().Select(property => property.Name)).IsEquivalentTo(filled.EnumerateObject().Select(property => property.Name));
+            // A command may return null, sent as an empty object: no field is required
+            await Assert.That(command.Annotations.OutputSchema!.Value.TryGetProperty("required", out _)).IsFalse();
             await Assert.That(output.GetProperty("Mode").GetProperty("type").GetString()).IsEqualTo("integer");
             await Assert.That(filled.GetProperty("Mode").GetInt32()).IsEqualTo(1);
             await Assert.That(output.GetProperty("Side").GetProperty("enum")[1].GetString()).IsEqualTo(filled.GetProperty("Side").GetString());

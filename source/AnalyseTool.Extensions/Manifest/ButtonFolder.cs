@@ -260,7 +260,8 @@ public static class ButtonFolder
 
     /// <summary>
     ///     The C# a button compiles: its own <c>*.cs</c> (subfolders too) and the tab's <c>_shared\</c>. A button without C# of
-    ///     its own — a page, a built-in command — compiles nothing, unless its command is in <c>_shared\</c>.
+    ///     its own compiles <c>_shared\</c> when its command is there, or when it has a page and <c>_shared\</c> has commands the
+    ///     page can call; a button of a built-in command compiles nothing.
     /// </summary>
     public static IReadOnlyList<string> SourceFiles(string buttonDirectory)
     {
@@ -270,12 +271,37 @@ public static class ButtonFolder
         var tab = TabDirectory(buttonDirectory);
         var shared = tab is null ? null : Path.Combine(tab, SharedFolder);
         var common = shared is not null && Directory.Exists(shared) ? Directory.GetFiles(shared, "*.cs", SearchOption.AllDirectories) : [];
-        if (own.Count == 0 && !(Text(ReadObject(Path.Combine(buttonDirectory, FileName))?["command"]) is { } command && Mentions(common, command)))
+        if (own.Count == 0 && (common.Length == 0 || !UsesShared(buttonDirectory, common)))
         {
             return [];
         }
 
         return own.Concat(common).Order(StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    /// <summary>Whether a button without C# of its own has something to run in the C# of its tab.</summary>
+    private static bool UsesShared(string buttonDirectory, IReadOnlyList<string> common)
+    {
+        var button = ReadObject(Path.Combine(buttonDirectory, FileName));
+        if (Text(button?["command"]) is { } command && Mentions(common, command))
+        {
+            return true;
+        }
+
+        if (!File.Exists(Path.Combine(buttonDirectory, Text(button?["page"]) ?? "index.html")))
+        {
+            return false;
+        }
+
+        try
+        {
+            return Building.CommandClasses.Find(common.Select(File.ReadAllText)).Count > 0;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // A file being saved: the page keeps its commands
+            return true;
+        }
     }
 
     /// <summary>

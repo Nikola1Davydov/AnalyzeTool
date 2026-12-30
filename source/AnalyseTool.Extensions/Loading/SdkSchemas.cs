@@ -38,6 +38,12 @@ internal static class SdkSchemas
         {
             var schema = JsonNode.Parse(AIJsonUtilities.CreateJsonSchema(type, serializerOptions: Options(output)).GetRawText())!;
             RelaxNullableRequired(schema);
+            if (output)
+            {
+                // A command may return null, which reaches an AI client as an empty object: that must fit the schema too
+                (schema as JsonObject)?.Remove("required");
+            }
+
             return JsonSerializer.SerializeToElement(schema);
         }
         catch (Exception exception)

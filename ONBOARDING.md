@@ -586,8 +586,9 @@ makes one) — suites anywhere else do not load. Implement `AnalyseTool.Sdk.Test
 public class with a parameterless constructor: AnalyseTool finds every such class when the folder loads,
 calls `Define` once, and runs the declared tests from the Tests tab of the pane or over MCP.
 
-«Document health» on the Tests tab makes a folder with 17 ready checks — warnings, CAD imports, in-place families,
-rooms, unused and duplicate types, views, sheets, links, file size. It is yours: change the limits, remove a check.
+The folder «AnalyseTool» on the Tests tab comes with AnalyseTool: **Model health** — warnings, links and CAD, rooms, views,
+sheets, duplicate types, what to purge — and **Naming**. It is read-only; New folder › Start from makes a copy of either
+that is yours: change the limits, remove a check.
 
 ```csharp
 using AnalyseTool.Sdk.Testing;
@@ -872,6 +873,10 @@ Two things worth knowing:
   not silently land in a different copy — and a fix there is everyone's fix.
 - **Arbitrary C# (`ExecuteCode`) is off unless a person turns it on** (profile › AI clients › **Let AI clients run any C#**, i.e. `Scripting:Enabled`; on in Debug builds); an
   agent cannot flip it for itself. Buttons do not need it: their C# is compiled from their folder.
+- **An agent can use the page of your button** once you allow it (profile › AI clients › **Let AI clients use the pages of my
+  buttons**, off by default): it opens the page in a window of its own, reads it, clicks and types (`OpenButtonPage`,
+  `ReadPage`, `ActOnPage`, `CapturePage`). Only buttons of your own folders, never the windows you opened; and the page
+  then calls only commands that are open to AI clients.
 
 The mechanics — every command in the loop, the manifest it writes, the recovery paths — are in
 [`LLM.md`](https://github.com/Nikola1Davydov/AnalyzeTool/blob/main/source/AnalyseTool.Extensions/Authoring/LLM.md), which is written to
@@ -998,6 +1003,7 @@ The rules are under **AnalyseTool**, for the computer and for the user; the one 
 | --- | --- | --- |
 | `AiClientsAllowed` | DWORD | `0`: no AI client can connect (MCP) |
 | `ExecuteCodeAllowed` | DWORD | `0`: AI clients cannot run any C# (`ExecuteCode`) |
+| `AiPagesAllowed` | DWORD | `0`: AI clients cannot open or operate the pages of the user's buttons |
 | `OwnButtonsAllowed` | DWORD | `0`: buttons, folders and packages of the user do not load, and none can be made or installed; the files stay |
 | `GitHubButtonsAllowed` | DWORD | `0`: no buttons from GitHub |
 | `GitHubAuthors` | subkey, strings `1`, `2`, … | only from these: `owner` or `owner/repository` |

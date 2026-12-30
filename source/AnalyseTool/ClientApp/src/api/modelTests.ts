@@ -2,7 +2,7 @@
 // Testing/ModelTestResults.cs).
 // The types come from the C# records: wire.g.ts is generated, see its first lines.
 
-import type { CommandName, ModelTestCase, ModelTestInfo, ModelTestResult } from "./wire.g";
+import type { CommandName, ModelTestCase, ModelTestInfo, ModelTestResult, ModelTestTemplate } from "./wire.g";
 
 export type {
   AcceptModelTestFailuresRequest,
@@ -55,3 +55,30 @@ export type TestKind = ModelTestInfo["kind"];
 export type TestSeverity = ModelTestInfo["severity"];
 export type TestStatus = ModelTestResult["status"];
 export type CaseStatus = ModelTestCase["status"];
+
+/** The templates of CreateModelTestSuite: the examples first. */
+export const modelTestTemplates: { id: ModelTestTemplate; label: string; name: string; description: string }[] = [
+  {
+    id: "Examples",
+    label: "Examples",
+    name: "",
+    description: "Three example tests to change: a rule on doors, a rule on rooms, a test of the whole model.",
+  },
+  {
+    id: "ModelHealth",
+    label: "Model health",
+    name: "Model health",
+    description:
+      "Ready to run on any model: Revit warnings and duplicates, links and CAD, levels and grids pinned, rooms, sheets, views and their templates, tags of the open plan, in-place families, groups, duplicate types, what to purge, file size.",
+  },
+  {
+    id: "Naming",
+    label: "Naming",
+    name: "Naming",
+    description:
+      "Names as a BIM standard wants them: no «Copy 1» or «(1)», no Generic types placed, sheet, view, room, family and material names. The masks of your office are skipped until you set them.",
+  },
+];
+
+/** The folder of the tests AnalyseTool comes with (BundledModelTests on the host). */
+export const bundledTestsId = "analysetool-tests";

@@ -4,11 +4,13 @@ using System.IO;
 using System.Reflection;
 using System.Windows;
 using AnalyseTool.Extensions.Storage;
+using AnalyseTool.Features.ButtonPages;
 using AnalyseTool.Hosting.Commands;
 using AnalyseTool.Hosting.Mcp;
 using AnalyseTool.Hosting.Policy;
 using AnalyseTool.Hosting.Scripting;
 using AnalyseTool.Hosting.Settings;
+using AnalyseTool.Hosting.WebView.Automation;
 using AnalyseTool.Hosting.WebView.Controls;
 using Microsoft.Extensions.Options;
 using Microsoft.Win32;
@@ -27,12 +29,14 @@ namespace AnalyseTool.Infrastructure.App;
 /// <param name="Name">The server name for a client configuration: one for every Revit version.</param>
 /// <param name="Token">The bearer token, while it listens: the pages build the configuration of other clients with it.</param>
 /// <param name="ClaudePlugin">The folder of the plugin for Claude Code and Codex next to the add-in (a marketplace to add), when it is there.</param>
-public sealed record McpInfo(bool Enabled, [property: WireValues("off", "listening", "portBusy")] string State, string Url, string? ClaudeCode, string ConnectionFile, string? Name = null, string? Token = null, string? ClaudePlugin = null, bool Scripting = false)
+/// <param name="Scripting">AI clients may run any C#.</param>
+/// <param name="Pages">AI clients may use the pages of the user's buttons.</param>
+public sealed record McpInfo(bool Enabled, [property: WireValues("off", "listening", "portBusy")] string State, string Url, string? ClaudeCode, string ConnectionFile, string? Name = null, string? Token = null, string? ClaudePlugin = null, bool Scripting = false, bool Pages = false)
 {
     /// <summary>The folder of the plugin for Claude Code and Codex in the add-in folder.</summary>
     public static string PluginFolder => System.IO.Path.Combine(System.IO.Path.GetDirectoryName(typeof(McpInfo).Assembly.Location) ?? AppContext.BaseDirectory, "Plugin");
 
-    internal static McpInfo From(IMcpEndpoint endpoint, McpOptions options, IScriptingSwitch scripting, OrganizationPolicy policy)
+    internal static McpInfo From(IMcpEndpoint endpoint, McpOptions options, IScriptingSwitch scripting, AiPageSwitch pages, OrganizationPolicy policy)
     {
         var info = endpoint.GetInfo();
         var state = info.State switch
@@ -42,7 +46,7 @@ public sealed record McpInfo(bool Enabled, [property: WireValues("off", "listeni
             _ => "off"
         };
         return new McpInfo(policy.AiClientsAllowed && (options.Enabled ?? info.State != McpEndpointState.Off), state, info.Url.ToString(), info.ClaudeCode, info.ConnectionFile, info.Name, info.Token,
-            System.IO.Directory.Exists(PluginFolder) ? PluginFolder : null, scripting.Enabled);
+            System.IO.Directory.Exists(PluginFolder) ? PluginFolder : null, scripting.Enabled, pages.Enabled);
     }
 }
 
@@ -58,19 +62,20 @@ public sealed record AppInfo(string Version, string RevitVersion, string Changel
 /// <summary>What the organization allows, for the pages: a switch that is off by a rule shows «Managed by your organization».</summary>
 /// <param name="AiClients">AI clients may connect.</param>
 /// <param name="ExecuteCode">AI clients may run any C#.</param>
+/// <param name="AiPages">AI clients may use the pages of the user's buttons.</param>
 /// <param name="OwnButtons">The user may have buttons of their own.</param>
 /// <param name="GitHubButtons">Buttons may come from GitHub.</param>
 /// <param name="GitHubAuthors">The only authors or repositories they may come from; empty for any.</param>
 /// <param name="UpdateCheck">AnalyseTool may look for a newer version.</param>
-public sealed record PolicyInfo(bool AiClients, bool ExecuteCode, bool OwnButtons, bool GitHubButtons, IReadOnlyList<string> GitHubAuthors, bool UpdateCheck)
+public sealed record PolicyInfo(bool AiClients, bool ExecuteCode, bool AiPages, bool OwnButtons, bool GitHubButtons, IReadOnlyList<string> GitHubAuthors, bool UpdateCheck)
 {
     internal static PolicyInfo From(OrganizationPolicy policy) =>
-        new(policy.AiClientsAllowed, policy.AiClientsAllowed && policy.ExecuteCodeAllowed, policy.OwnButtonsAllowed, policy.GitHubButtonsAllowed, policy.GitHubAuthors, policy.UpdateCheckAllowed);
+        new(policy.AiClientsAllowed, policy.AiClientsAllowed && policy.ExecuteCodeAllowed, policy.AiClientsAllowed && policy.AiPagesAllowed, policy.OwnButtonsAllowed, policy.GitHubButtonsAllowed, policy.GitHubAuthors, policy.UpdateCheckAllowed);
 }
 
 /// <summary>Returns the version, the changelog and the MCP state.</summary>
 [Command(Description = "Returns the version of AnalyseTool, the Revit version, the changelog and the MCP state.")]
-public sealed class GetAppInfo(IMcpEndpoint endpoint, IOptionsMonitor<McpOptions> mcp, IScriptingSwitch scripting, ExtensionPaths paths, AnalyseTool.Extensions.Loading.ExtensionHost extensions, OrganizationPolicy policy) : ICommand<AppInfo>
+public sealed class GetAppInfo(IMcpEndpoint endpoint, IOptionsMonitor<McpOptions> mcp, IScriptingSwitch scripting, AiPageSwitch pages, ExtensionPaths paths, AnalyseTool.Extensions.Loading.ExtensionHost extensions, OrganizationPolicy policy) : ICommand<AppInfo>
 {
     /// <inheritdoc />
     public Task<AppInfo> ExecuteAsync(CommandContext context)
@@ -83,7 +88,7 @@ public sealed class GetAppInfo(IMcpEndpoint endpoint, IOptionsMonitor<McpOptions
             extensions.RevitVersion,
             File.Exists(changelog) ? File.ReadAllText(changelog) : "",
             paths.ProfileRoot,
-            McpInfo.From(endpoint, mcp.CurrentValue, scripting, policy),
+            McpInfo.From(endpoint, mcp.CurrentValue, scripting, pages, policy),
             PolicyInfo.From(policy)));
     }
 }
@@ -125,7 +130,7 @@ public sealed record SetMcpEnabledRequest([property: Description("Whether AI cli
 
 /// <summary>Turns the MCP endpoint on or off for this user: now in this Revit, and at every next start.</summary>
 [Command(Description = "Turns the MCP endpoint on or off for this user (Mcp:Enabled in the user settings): at once in this Revit, and at every next start.")]
-public sealed class SetMcpEnabled(IUserSettings settings, IMcpEndpoint endpoint, IOptionsMonitor<McpOptions> mcp, IScriptingSwitch scripting, OrganizationPolicy policy) : ICommand<SetMcpEnabledRequest, McpInfo>
+public sealed class SetMcpEnabled(IUserSettings settings, IMcpEndpoint endpoint, IOptionsMonitor<McpOptions> mcp, IScriptingSwitch scripting, AiPageSwitch pages, OrganizationPolicy policy) : ICommand<SetMcpEnabledRequest, McpInfo>
 {
     /// <inheritdoc />
     public async Task<McpInfo> ExecuteAsync(SetMcpEnabledRequest request, CommandContext context)
@@ -133,7 +138,7 @@ public sealed class SetMcpEnabled(IUserSettings settings, IMcpEndpoint endpoint,
         OrganizationPolicy.Require(!request.Enabled || policy.AiClientsAllowed, "AI clients");
         await settings.UpdateAsync<McpOptions>(McpOptions.SectionName, options => options.Enabled = request.Enabled, context.CancellationToken);
         await endpoint.SetEnabledAsync(request.Enabled, context.CancellationToken);
-        return McpInfo.From(endpoint, mcp.CurrentValue, scripting, policy) with { Enabled = request.Enabled };
+        return McpInfo.From(endpoint, mcp.CurrentValue, scripting, pages, policy) with { Enabled = request.Enabled };
     }
 }
 
@@ -142,7 +147,7 @@ public sealed record SetScriptingEnabledRequest([property: Description("Whether 
 
 /// <summary>Lets AI clients run any C# in Revit (ExecuteCode, DescribeApi) or not: now in this Revit, and at every next start.</summary>
 [Command(Description = "Turns ExecuteCode and DescribeApi on or off for this user (Scripting:Enabled in the user settings): at once in this Revit, and at every next start.")]
-public sealed class SetScriptingEnabled(IUserSettings settings, IScriptingSwitch scripting, IMcpEndpoint endpoint, IOptionsMonitor<McpOptions> mcp, OrganizationPolicy policy) : ICommand<SetScriptingEnabledRequest, McpInfo>
+public sealed class SetScriptingEnabled(IUserSettings settings, IScriptingSwitch scripting, AiPageSwitch pages, IMcpEndpoint endpoint, IOptionsMonitor<McpOptions> mcp, OrganizationPolicy policy) : ICommand<SetScriptingEnabledRequest, McpInfo>
 {
     /// <inheritdoc />
     public async Task<McpInfo> ExecuteAsync(SetScriptingEnabledRequest request, CommandContext context)
@@ -150,7 +155,28 @@ public sealed class SetScriptingEnabled(IUserSettings settings, IScriptingSwitch
         OrganizationPolicy.Require(!request.Enabled || policy.ExecuteCodeAllowed, "AI clients to run any C#");
         await settings.UpdateAsync<ScriptingOptions>(ScriptingOptions.SectionName, options => options.Enabled = request.Enabled, context.CancellationToken);
         scripting.SetEnabled(request.Enabled);
-        return McpInfo.From(endpoint, mcp.CurrentValue, scripting, policy);
+        return McpInfo.From(endpoint, mcp.CurrentValue, scripting, pages, policy);
+    }
+}
+
+/// <summary>Input of <see cref="SetAiPagesEnabled" />.</summary>
+public sealed record SetAiPagesEnabledRequest([property: Description("Whether AI clients may open and operate the pages of the user's buttons.")] bool Enabled);
+
+/// <summary>Lets AI clients use the pages of the user's buttons or not: now in this Revit, and at every next start.</summary>
+[Command(Description = "Lets AI clients open, read and operate the pages of the user's buttons, or not (AiPages:Enabled in the user settings): at once in this Revit, and at every next start.")]
+public sealed class SetAiPagesEnabled(IUserSettings settings, IScriptingSwitch scripting, AiPageSwitch pages, IPageAutomation automation, IMcpEndpoint endpoint, IOptionsMonitor<McpOptions> mcp, OrganizationPolicy policy) : ICommand<SetAiPagesEnabledRequest, McpInfo>
+{
+    /// <inheritdoc />
+    public async Task<McpInfo> ExecuteAsync(SetAiPagesEnabledRequest request, CommandContext context)
+    {
+        pages.SetEnabled(request.Enabled);
+        await settings.UpdateAsync<AiPageOptions>(AiPageOptions.SectionName, options => options.Enabled = request.Enabled, context.CancellationToken);
+        if (!request.Enabled)
+        {
+            await automation.CloseAsync();
+        }
+
+        return McpInfo.From(endpoint, mcp.CurrentValue, scripting, pages, policy);
     }
 }
 

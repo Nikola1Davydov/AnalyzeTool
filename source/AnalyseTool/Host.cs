@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Reflection;
 using Autodesk.Revit.UI;
 using AnalyseTool.Extensions;
+using AnalyseTool.Features.ButtonPages;
 using AnalyseTool.Infrastructure;
 using AnalyseTool.Infrastructure.App;
 using AnalyseTool.Infrastructure.Ribbon;
@@ -91,6 +92,8 @@ public static partial class Host
         builder.Services.AddSingleton<RibbonVisibility>();
         builder.Services.AddSingleton<ButtonRunner>();
         builder.Services.AddSingleton<AppRibbon>();
+        //AI clients open and operate the pages of the user's buttons: off until the user turns it on (AiPages:Enabled)
+        builder.Services.AddSingleton<AiPageSwitch>();
 
         //AnalyseTool.Hosting.Visualization: geometry drawn over the views (ShowGeometry), nothing added to the model
         builder.AddVisualization();

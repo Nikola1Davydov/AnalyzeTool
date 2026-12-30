@@ -12,6 +12,16 @@ export interface AcceptModelTestFailuresRequest {
   remove?: boolean;
 }
 
+/** Input of `ActOnPage`. */
+export interface ActOnPageRequest {
+  /** Click — clicks the element; Type — replaces the text of a field (dates as 2026-12-30); Choose — chooses an option of a select; Press — presses a key. */
+  action: PageActionKind;
+  /** The number of the element from the last content, without the brackets. Optional for Press. */
+  element?: number | null;
+  /** Type: the text, empty to clear the field. Choose: the text of the option. Press: Enter, Tab, Escape, Space, Backspace, Delete, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Home, End, PageUp or PageDown. */
+  text?: string | null;
+}
+
 /** The active view; `LevelId` is null for views without a generating level. */
 export interface ActiveViewInfo {
   /** The view name. */
@@ -356,7 +366,7 @@ export interface CreateModelTestSuiteRequest {
   description?: string | null;
   /** An existing folder (extension id) to add the suite to — a project holds many suites; a new folder when absent. */
   extension?: string | null;
-  /** Examples (default): three small tests to change; DocumentHealth: the usual checks of a model — warnings, CAD imports, in-place families, rooms, unused and duplicate types, views, sheets, links, file size. */
+  /** What the suite starts from. Examples (default): three small tests to change, one of each kind; ModelHealth: ready to run on any model — Revit warnings, duplicates, links and CAD, levels and grids pinned, rooms, sheets, views and their templates, tags of the open plan, in-place families, groups, duplicate types, what to purge, project information, file size; Naming: names as a BIM standard wants them — no leftovers of copying (Copy 1, (1)), no Generic types placed, sheet, view, room, family and material names, with office masks skipped until set. */
   template?: ModelTestTemplate;
 }
 
@@ -1000,7 +1010,10 @@ export interface McpInfo {
   token: string | null;
   /** The folder of the plugin for Claude Code and Codex next to the add-in (a marketplace to add), when it is there. */
   claudePlugin: string | null;
+  /** AI clients may run any C#. */
   scripting: boolean;
+  /** AI clients may use the pages of the user's buttons. */
+  pages: boolean;
 }
 
 /** What a session needs to know before its first real question. */
@@ -1243,12 +1256,12 @@ export interface ModelTestSuiteInfo {
   directory: string;
   /** Its tests in the order declared. */
   tests: ModelTestInfo[];
-  /** Someone else changes it, on GitHub or in a folder of the organization: no suite is added to it here. */
+  /** Someone else changes it — the tests AnalyseTool ships, an installed package, GitHub or a folder of the organization: it runs and its failures can be accepted, but no suite is added to it here. */
   readOnly: boolean;
 }
 
 /** What a new suite of model tests starts with. */
-export type ModelTestTemplate = "Examples" | "DocumentHealth";
+export type ModelTestTemplate = "Examples" | "ModelHealth" | "Naming";
 
 /** The counts of a run. */
 export interface ModelTestTotals {
@@ -1289,6 +1302,14 @@ export interface MoveExtensionButtonRequest {
   toId?: string | null;
 }
 
+/** Input of `OpenButtonPage`. */
+export interface OpenButtonPageRequest {
+  /** The button: <extension>/<name>, e.g. "sheets.renumber/Renumber". */
+  key: string;
+  /** Show the user what you do: a pointer goes to the element and the text comes letter by letter. On by default; off is about a second faster per action. */
+  animate?: boolean;
+}
+
 /** Input of `OpenPath`. */
 export interface OpenPathRequest {
   /** A folder or a file. */
@@ -1323,6 +1344,25 @@ export interface PackageInstallResult {
   alreadyInstalled: boolean;
   /** The extension as loaded now. */
   extension: ExtensionSummary | null;
+}
+
+/** What to do on a page. */
+export type PageActionKind = "Click" | "Type" | "Choose" | "Press";
+
+/** What a page shows. */
+export interface PageSnapshot {
+  /** Its title. */
+  title: string;
+  /** Its text, line by line; what can be operated has a number: `[3] button "Run"`. */
+  content: string;
+  /** There is more than fits. */
+  truncated: boolean;
+  /** A command of the page still runs, or it still loads. */
+  busy: boolean;
+  /** The errors of its scripts since it was loaded. */
+  errors: string[];
+  /** What happened since the last read that the page does not show: its dialogs, a refused command. */
+  notes: string[];
 }
 
 /** A button as the pane shows it. */
@@ -1566,6 +1606,8 @@ export interface PolicyInfo {
   aiClients: boolean;
   /** AI clients may run any C#. */
   executeCode: boolean;
+  /** AI clients may use the pages of the user's buttons. */
+  aiPages: boolean;
   /** The user may have buttons of their own. */
   ownButtons: boolean;
   /** Buttons may come from GitHub. */
@@ -1808,6 +1850,12 @@ export interface SelectionSummary {
   count: number;
   /** The selected elements, or the first `Limit` of them. */
   elements: ElementSummary[];
+}
+
+/** Input of `SetAiPagesEnabled`. */
+export interface SetAiPagesEnabledRequest {
+  /** Whether AI clients may open and operate the pages of the user's buttons. */
+  enabled: boolean;
 }
 
 /** How `ParameterWriteService` treats a parameter that already has a value. */
@@ -2144,6 +2192,7 @@ export interface WriteProblem {
 /** Request and response of every command; `void` for a command without input. */
 export interface Commands {
   AcceptModelTestFailures: { request: AcceptModelTestFailuresRequest; response: ModelTestBaselineResult };
+  ActOnPage: { request: ActOnPageRequest; response: PageSnapshot };
   AddExtensionButton: { request: AddExtensionButtonRequest; response: ExtensionSummary };
   AddExtensionRoot: { request: ExtensionRootRequest; response: ExtensionRoots };
   AddGitHubSource: { request: AddGitHubSourceRequest; response: GitHubSource };
@@ -2151,6 +2200,7 @@ export interface Commands {
   BrowseFile: { request: BrowseFileRequest; response: BrowseResult };
   BrowseFolder: { request: BrowseFolderRequest; response: BrowseResult };
   BuildExtension: { request: ExtensionRequest; response: BuildExtensionResult };
+  CapturePage: { request: void; response: McpImage };
   ClearGeometry: { request: void; response: ClearGeometryResult };
   CountElementsByCategory: { request: void; response: CategoryCount[] };
   CreateExtension: { request: CreateExtensionRequest; response: ExtensionSummary };
@@ -2200,12 +2250,14 @@ export interface Commands {
   IsolationInRevit: { request: IsolationInRevitRequest; response: IsolationResult };
   ListExtensionFiles: { request: ExtensionRequest; response: ExtensionFile[] };
   MoveExtensionButton: { request: MoveExtensionButtonRequest; response: ExtensionSummary };
+  OpenButtonPage: { request: OpenButtonPageRequest; response: PageSnapshot };
   OpenPath: { request: OpenPathRequest; response: null };
   OpenUrl: { request: OpenUrlRequest; response: null };
   OpenWindow: { request: OpenWindowRequest; response: null };
   PinExtensionVersion: { request: PinExtensionVersionRequest; response: ExtensionSummary | null };
   PreviewGitHubSource: { request: PreviewGitHubSourceRequest; response: GitHubPreview };
   ReadExtensionFile: { request: ExtensionFileRequest; response: ExtensionFileContent };
+  ReadPage: { request: void; response: PageSnapshot };
   ReadPatFile: { request: ReadPatFileRequest; response: PatContent };
   RefreshButtons: { request: void; response: null };
   ReloadExtensions: { request: ReloadExtensionsRequest; response: ExtensionList };
@@ -2224,6 +2276,7 @@ export interface Commands {
   SaveSharedParameterFile: { request: SaveSharedParameterFileRequest; response: SharedParameterFileData };
   SelectElements: { request: SelectElementsRequest; response: SelectElementsResult };
   SelectionInRevit: { request: SelectionInRevitRequest; response: SelectionResult };
+  SetAiPagesEnabled: { request: SetAiPagesEnabledRequest; response: McpInfo };
   SetAuthoringRoot: { request: ExtensionRootRequest; response: ExtensionRoots };
   SetDataToParameters: { request: SetDataToParametersRequest; response: SetDataResult };
   SetExtensionEnabled: { request: SetExtensionEnabledRequest; response: ExtensionSummary | null };

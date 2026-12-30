@@ -1,13 +1,24 @@
 # Changelog
 
-## [Unreleased]
+## [2.3.0] / 2026-12-30
 
+- 🩺 **AnalyseTool comes with model tests**: the folder **AnalyseTool** on the Tests tab holds **Model health** (23 checks of any model: warnings, links and CAD, rooms, sheets, views, duplicate types, purge, file size) and **Naming** (no «Copy 1», no Generic types placed, names of sheets, views, rooms, families and materials). It updates with AnalyseTool and cannot be changed; New folder and New suite start a suite of your own from either.
+- 🧰 **More conditions for model tests (Sdk 1.4)**: `NotMatches` and `NotOneOf` for what a standard forbids, and `Assert.NotEmpty(element, BuiltInParameter)` in code tests.
 - 🧱 **Hatches**: a new button in the AnalyseTool folder makes fill patterns — from angle, spacing and dashes, drawn by hand in the preview where every line repeats at once, from the lines selected in Revit, or from a `.pat` file. Drafting or model; a hatch of the same name is replaced only after a question. AI clients can create them too.
-- 🩺 **Document health**: one tap on the Tests tab gives you 17 ready checks of a model — warnings, CAD imports, in-place families, unplaced rooms, unused and duplicate types, views off sheets, empty sheets, links, file size. It is a folder of your own: change a limit or drop a check in its C#.
 - 🧩 **Typed commands (Sdk 1.4)**: a command derives from `RevitTask<TRequest, TResult>` and gets its input ready to use; the schemas for AI clients come from the two types. New buttons start this way, existing commands keep working.
 - 🩹 **The result schema of your commands says what really comes back**: it promised camelCase names and enum texts while the answer has the C# names and numbers, so a strict AI client could reject the answer.
 - 🏢 **Rules for an organization**: IT sets them once by group policy or Intune, with the template `Policies\AnalyseTool.admx` next to the add-in — whether AI clients may connect and run any C#, whether users may have buttons of their own, whether and from whom buttons come from GitHub, and whether AnalyseTool looks for new versions. A locked setting says «Managed by your organization». Without rules everything stays as it was.
 - 📁 **Buttons of the organization**: folders IT names, usually on a network share, whose buttons every user gets. They only run; AnalyseTool never writes there.
+- 🖱 **AI clients can use the pages of your buttons**: they open one in a window of its own, read it, click, type and take a picture, and you see a pointer do it — to try a button they wrote, for example. Off until you turn it on in profile › AI clients; never for buttons from GitHub or your organization, whose IT can forbid it.
+- 🪟 **Windows open in the middle of Revit**, not wherever Windows puts the next one.
+- 🔁 **AI clients check their own work with your model tests**, like unit tests in code: before and after they change the model. The plugin tells them to.
+- 📌 **Model health pins grids of several segments**: its repair failed on them.
+- ⚡ **Tests on chosen elements look only at those**, and a value that must be unique is still compared with the whole model.
+- 🛟 **One folder that cannot be read no longer stops all buttons**, and the folders of the organization load by themselves once their share is back.
+- 🔒 **A build hidden beside the C# of a GitHub button is never taken**, also below a folder named like a year.
+- 🌐 **An interrupted answer from GitHub is a note on that repository**, not an error for the whole list.
+- 🧩 **Commands in `_shared\` work for buttons that have only a page**, and «Move to…» takes the base classes of a command along.
+- 🤖 **A command that returns nothing is no longer a failed one** for strict AI clients.
 
 ## [2.2.0] / 2026-12-30
 

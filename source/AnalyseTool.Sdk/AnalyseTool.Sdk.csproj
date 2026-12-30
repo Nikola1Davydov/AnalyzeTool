@@ -33,7 +33,9 @@
          1.3: added AnalyseTool.Sdk.Testing (additive — model tests: IModelTestSuite and its fluent builder,
               IModelTestContext, IModelAssert, Evidence, Units).
          1.4: added RevitTask<TRequest, TResult> and RevitTask<TResult> (additive — typed commands over IRevitTask;
-              the host takes the schemas from the type arguments). -->
+              the host takes the schemas from the type arguments), IValueRule.NotMatches / NotOneOf and
+              IModelAssert.NotEmpty(Element, BuiltInParameter) (additive — what a standard forbids, and a required
+              parameter by its id in a code test). -->
     <AssemblyVersion>1.4.0.0</AssemblyVersion>
     <FileVersion>1.4.0.0</FileVersion>
 

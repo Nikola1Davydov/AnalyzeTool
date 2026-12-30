@@ -5,3 +5,6 @@ AnalyseTool.Sdk.RevitTask<TResult>
 AnalyseTool.Sdk.RevitTask<TResult>.RevitTask() -> void
 abstract AnalyseTool.Sdk.RevitTask<TRequest, TResult>.ExecuteAsync(TRequest! request, AnalyseTool.Sdk.IRevitContext! revitContext, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<TResult>!
 abstract AnalyseTool.Sdk.RevitTask<TResult>.ExecuteAsync(AnalyseTool.Sdk.IRevitContext! revitContext, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<TResult>!
+AnalyseTool.Sdk.Testing.IModelAssert.NotEmpty(Autodesk.Revit.DB.Element! element, Autodesk.Revit.DB.BuiltInParameter parameter) -> void
+AnalyseTool.Sdk.Testing.IValueRule<T>.NotMatches(string! pattern) -> AnalyseTool.Sdk.Testing.IValueRule<T!>!
+AnalyseTool.Sdk.Testing.IValueRule<T>.NotOneOf(params string![]! values) -> AnalyseTool.Sdk.Testing.IValueRule<T!>!

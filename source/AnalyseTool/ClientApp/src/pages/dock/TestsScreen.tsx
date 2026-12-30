@@ -9,8 +9,10 @@ import {
   type ModelTestRun,
   type ModelTestSuiteInfo,
   type ModelTestTemplate,
+  bundledTestsId,
   modelTestCommands,
   modelTestsRanEvent,
+  modelTestTemplates,
 } from "../../api/modelTests";
 import { appQueryKey, useAppQuery } from "../../revit/hooks";
 import { appCommands } from "../../api/app";
@@ -21,14 +23,23 @@ import { RunProgress, useRunProgress } from "../modelTests/RunProgress";
 import { describeNew, newBySeverity, type NewBySeverity } from "../modelTests/severity";
 import { Tile, TileIcon } from "./Tile";
 
-/** A folder of the Tests tab: an extension holding suites — a project, with as many suites as it likes. */
-export type TestFolder = { id: string; name: string; directory: string; suites: ModelTestSuiteInfo[] };
+/**
+ * A folder of the Tests tab: an extension holding suites — a project, with as many suites as it likes. A read-only one is
+ * someone else's to change: «AnalyseTool», the tests that come with it, or a folder from GitHub or the organization.
+ */
+export type TestFolder = { id: string; name: string; directory: string; suites: ModelTestSuiteInfo[]; readOnly: boolean };
 
 /** The suites grouped by the folder (extension) they live in, in the order the host lists them. */
 export function testFolders(list: ModelTestList | undefined): TestFolder[] {
   const folders = new Map<string, TestFolder>();
   for (const suite of list?.suites ?? []) {
-    const folder = folders.get(suite.extensionId) ?? { id: suite.extensionId, name: suite.extensionName ?? suite.extensionId, directory: suite.directory, suites: [] };
+    const folder = folders.get(suite.extensionId) ?? {
+      id: suite.extensionId,
+      name: suite.extensionName ?? suite.extensionId,
+      directory: suite.directory,
+      suites: [],
+      readOnly: !!suite.readOnly,
+    };
     folder.suites.push(suite);
     folders.set(suite.extensionId, folder);
   }
@@ -73,7 +84,6 @@ export function TestsScreen({ onOpen, onGuide }: { onOpen: (id: string) => void;
   const latest = useLatestRun();
   const results = new Map<string, ModelTestResult>((latest.data?.results ?? []).map((result) => [result.testId, result]));
   const folders = testFolders(tests.data);
-  const hasHealth = folders.some((folder) => folder.suites.some((suite) => suite.id.endsWith(".DocumentHealth")));
 
   return (
     <>
@@ -95,7 +105,7 @@ export function TestsScreen({ onOpen, onGuide }: { onOpen: (id: string) => void;
             <Tile
               key={folder.id}
               label={folder.name}
-              title={`${folder.name}\n${folder.suites.length} suite(s), ${count} test(s)${news ? `\n${news} in the latest run` : ""}`}
+              title={`${folder.name}${folder.id === bundledTestsId ? " — installed with AnalyseTool" : ""}\n${folder.suites.length} suite(s), ${count} test(s)${news ? `\n${news} in the latest run` : ""}`}
               icon={
                 <span className="tile-icon folder-icon">
                   {folder.suites.slice(0, 4).map((suite) => (
@@ -105,22 +115,16 @@ export function TestsScreen({ onOpen, onGuide }: { onOpen: (id: string) => void;
               }
               className="folder"
               badge={badgeOf(fresh)}
-              editing={edit.editing}
-              onEdit={edit.start}
-              onOpenFolder={{ title: "Open the folder (edit the tests with an AI tool)", onClick: () => openTestsFolder(folder.directory, actions) }}
+              editing={!folder.readOnly && edit.editing}
+              onEdit={folder.readOnly ? undefined : edit.start}
+              onOpenFolder={{
+                title: folder.readOnly ? "Open the folder, to read: someone else changes these tests" : "Open the folder (edit the tests with an AI tool)",
+                onClick: () => openTestsFolder(folder.directory, actions),
+              }}
               onClick={() => onOpen(folder.id)}
             />
           );
         })}
-        {policy.ownButtons && tests.isSuccess && !hasHealth && (
-          <Tile
-            label="Document health"
-            className="add"
-            title="Ready-made checks of the model: warnings, CAD imports, unused types, views, rooms. They become a folder of yours, to change as you like"
-            icon={<span className="tile-icon add">+</span>}
-            onClick={() => actions.openSheet("Document health", <NewTestsForm template="DocumentHealth" onCreated={onOpen} />, "Create")}
-          />
-        )}
         {policy.ownButtons && (
           <Tile
             label="New folder"
@@ -207,35 +211,54 @@ export function TestFolderScreen({ folder, onOpen }: { folder: string; onOpen: (
             />
           );
         })}
-        {!found.suites.some((suite) => suite.readOnly) && policy.ownButtons && (
+        {!found.readOnly && policy.ownButtons && (
           <Tile
             label="New suite"
             className="add"
-            title="One more suite in this folder: a C# file of example tests"
+            title="One more suite in this folder: a C# file of example tests, or a ready suite — Model health, Naming"
             icon={<span className="tile-icon add">+</span>}
             onClick={() => actions.openSheet(`New suite in ${found.name}`, <NewTestsForm extension={folder} />, "Create")}
           />
         )}
       </div>
+      {found.readOnly && (
+        <p className="muted small center">
+          {found.id === bundledTestsId ? "Installed with AnalyseTool and updated with it" : "Someone else changes this folder"}: run it and accept failures here.
+          {policy.ownButtons && " To change a test, make a suite of your own — New folder › Start from."}
+        </p>
+      )}
     </>
   );
 }
 
 /** A new folder of tests, or one more suite in a folder. */
-export function NewTestsForm({ extension, template = "Examples", onCreated }: { extension?: string; template?: ModelTestTemplate; onCreated?: (id: string) => void }) {
+export function NewTestsForm({ extension, onCreated }: { extension?: string; onCreated?: (id: string) => void }) {
   const actions = useActions();
   const queryClient = useQueryClient();
-  const [name, setName] = useState(template === "DocumentHealth" ? "Document health" : "");
-  const [start, setStart] = useState<ModelTestTemplate>(template);
+  const [name, setName] = useState("");
+  const [template, setTemplate] = useState<ModelTestTemplate>("Examples");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const chosen = modelTestTemplates.find((candidate) => candidate.id === template) ?? modelTestTemplates[0];
+
+  // A ready suite brings its name, until people type their own
+  function choose(next: ModelTestTemplate) {
+    if (!name.trim() || modelTestTemplates.some((candidate) => candidate.name === name.trim())) {
+      setName(modelTestTemplates.find((candidate) => candidate.id === next)?.name ?? "");
+    }
+    setTemplate(next);
+  }
 
   async function create() {
     if (!name.trim() || busy) return;
     setBusy(true);
     setError(null);
     try {
-      const created = await bridge.invoke<ExtensionSummary>(modelTestCommands.CreateModelTestSuite, { name: name.trim(), extension, template: start } satisfies CreateModelTestSuiteRequest);
+      const created = await bridge.invoke<ExtensionSummary>(modelTestCommands.CreateModelTestSuite, {
+        name: name.trim(),
+        extension,
+        template,
+      } satisfies CreateModelTestSuiteRequest);
       await queryClient.invalidateQueries({ queryKey: appQueryKey });
       actions.closeSheet();
       actions.toast(extension ? `Suite «${name.trim()}» added — it is a C# file to edit` : `Folder «${created.name}» with its first suite`);
@@ -257,23 +280,24 @@ export function NewTestsForm({ extension, template = "Examples", onCreated }: { 
       }}
     >
       <label className="field">
+        <span>Start from</span>
+        <select value={template} onChange={(event) => choose(event.target.value as ModelTestTemplate)}>
+          {modelTestTemplates.map((candidate) => (
+            <option key={candidate.id} value={candidate.id}>
+              {candidate.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="field">
         <span>{extension ? "Suite" : "Folder — a project"}</span>
         <input autoFocus value={name} onChange={(event) => setName(event.target.value)} placeholder={extension ? "Sheets" : "BEP Project X"} />
       </label>
-      <label className="field">
-        <span>Start with</span>
-        <select value={start} onChange={(event) => setStart(event.target.value as ModelTestTemplate)}>
-          <option value="Examples">Three examples</option>
-          <option value="DocumentHealth">Document health</option>
-        </select>
-      </label>
       <p className="muted small">
-        {start === "DocumentHealth"
-          ? "Checks warnings, CAD imports, in-place families, rooms, tags, unused and duplicate types, names, views, sheets, links and the file size. "
-          : "Three tests to change: a rule on doors, a rule on rooms, a test of the whole model. "}
+        {chosen.description}{" "}
         {extension
           ? "One more C# file in this folder."
-          : "A folder with its first suite. Open it in your editor or let an AI client change them: every save loads them again."}
+          : "A folder with this suite as its first. Open it in your editor or let an AI client change it: every save loads the tests again."}
       </p>
       {busy && <p className="muted small">Creating…</p>}
       {error && <p className="error small">{error}</p>}

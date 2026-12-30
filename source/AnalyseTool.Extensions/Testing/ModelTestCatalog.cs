@@ -28,8 +28,9 @@ public sealed class ModelTestCatalog(ExtensionPaths paths)
     /// <returns>How many suites it has.</returns>
     internal int Load(Assembly assembly, ExtensionDescriptor descriptor, ICollection<string> problems)
     {
+        // An installed package (the tests AnalyseTool ships among them) is not the user's to change
         var suites = Discover(assembly, descriptor.Id, descriptor.Directory, BaselineDirectory(descriptor), problems, descriptor.Manifest.Name,
-            descriptor.Zone.IsReadOnly());
+            descriptor.Zone != ExtensionZone.Dev);
         // Model tests live in a folder that says so: «<Name>.tests». Anywhere else they are a problem, not tests
         if (suites.Count > 0 && !IsTestsFolder(descriptor.Directory))
         {

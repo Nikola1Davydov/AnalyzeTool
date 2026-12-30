@@ -27,8 +27,11 @@ public enum ModelTestTemplate
     /// <summary>Three tests that show the three kinds.</summary>
     Examples,
 
-    /// <summary>The usual checks of the health of a model: warnings, CAD imports, unused types, views, rooms.</summary>
-    DocumentHealth
+    /// <summary>What a BIM coordinator checks in any model: warnings, links, CAD, rooms, views and sheets, what to purge.</summary>
+    ModelHealth,
+
+    /// <summary>Names as a BIM standard wants them: no leftovers of copying, no names nobody chose, masks to adapt.</summary>
+    Naming
 }
 
 /// <summary>Creates the files of a new extension: C# sources the host compiles, no project and no DLL.</summary>
@@ -101,18 +104,31 @@ public static partial class ExtensionScaffold
 
                                         """;
 
+    /// <summary>The name of a ready suite: Model health, Naming.</summary>
+    public static string TitleOf(ModelTestTemplate template)
+    {
+        return template switch
+        {
+            ModelTestTemplate.ModelHealth => "Model health",
+            ModelTestTemplate.Naming => "Naming",
+            _ => "Examples"
+        };
+    }
+
     /// <summary>The C# of a new suite of model tests, ready to change.</summary>
     public static string TestSuite(string name, ModelTestTemplate template = ModelTestTemplate.Examples)
     {
         var className = ToClassName(name);
         var title = name.Replace("\"", "\\\"", StringComparison.Ordinal);
-        if (template == ModelTestTemplate.DocumentHealth)
+        if (template != ModelTestTemplate.Examples)
         {
-            using var stream = typeof(ExtensionScaffold).Assembly.GetManifestResourceStream("AnalyseTool.Extensions.DocumentHealth.cs")!;
+            // Templates\<template>.cs: a suite that compiles as it is, its class named after the template
+            using var stream = typeof(ExtensionScaffold).Assembly.GetManifestResourceStream($"AnalyseTool.Extensions.{template}.cs")
+                               ?? throw new ArgumentOutOfRangeException(nameof(template), template, null);
             using var reader = new StreamReader(stream);
             return reader.ReadToEnd()
-                .Replace("class DocumentHealth :", $"class {className} :", StringComparison.Ordinal)
-                .Replace("s.Name(\"Document health\")", $"s.Name(\"{title}\")", StringComparison.Ordinal);
+                .Replace($"class {template} :", $"class {className} :", StringComparison.Ordinal)
+                .Replace($"s.Name(\"{TitleOf(template)}\")", $"s.Name(\"{title}\")", StringComparison.Ordinal);
         }
 
         return $$"""

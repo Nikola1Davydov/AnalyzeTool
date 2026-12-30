@@ -163,10 +163,13 @@ export function distanceTo(line: HatchLine, x: number, y: number): number {
   return Math.hypot(x - line.x1 - t * dx, y - line.y1 - t * dy);
 }
 
-/** «10, 5» — dashes and gaps as the user types them; null when it is no such list. */
+/**
+ * «10, 5» — dashes and gaps as the user types them; null when it is no such list. A comma between two digits is a decimal
+ * comma, as in the number fields: «2,5 1,5» is 2.5 and 1.5.
+ */
 export function parseDashes(text: string): number[] | null {
-  const parts = text.split(/[\s;,]+/).filter(Boolean);
-  const values = parts.map(Number);
+  const parts = text.split(/(?:[\s;]|,(?!\d)|(?<!\d),)+/).filter(Boolean);
+  const values = parts.map((part) => Number(part.replace(",", ".")));
   if (values.some((value) => !Number.isFinite(value) || value < 0) || values.length % 2 === 1) return null;
   return values.length > 0 && values.every((value, index) => index % 2 === 0 || value === 0) ? null : values;
 }

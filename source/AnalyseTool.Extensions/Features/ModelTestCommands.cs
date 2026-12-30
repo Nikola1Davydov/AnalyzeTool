@@ -112,12 +112,15 @@ public sealed record CreateModelTestSuiteRequest(
     [property: Description("The id of the folder; made from the name when absent.")] string? Id = null,
     [property: Description("What the suite checks.")] string? Description = null,
     [property: Description("An existing folder (extension id) to add the suite to — a project holds many suites; a new folder when absent.")] string? Extension = null,
-    [property: Description("Examples (default): three small tests to change; DocumentHealth: the usual checks of a model — warnings, CAD imports, in-place families, rooms, unused and duplicate types, views, sheets, links, file size.")]
+    [property: Description("What the suite starts from. Examples (default): three small tests to change, one of each kind; ModelHealth: ready to run on any model — Revit warnings, " +
+                           "duplicates, links and CAD, levels and grids pinned, rooms, sheets, views and their templates, tags of the open plan, in-place families, groups, duplicate types, " +
+                           "what to purge, project information, file size; Naming: names as a BIM standard wants them — no leftovers of copying (Copy 1, (1)), no Generic types placed, " +
+                           "sheet, view, room, family and material names, with office masks skipped until set.")]
     ModelTestTemplate Template = ModelTestTemplate.Examples);
 
 /// <summary>Creates a suite of model tests.</summary>
 [McpTool(Title = "Create model tests")]
-[Command(Description = "Creates a folder of model tests in the user's extensions — a project, <id>.tests (model tests load only from folders ending in .tests) — with one C# suite (src\\<Name>.cs) of three example tests (or, with template DocumentHealth, the usual checks of the health of a model), compiled and loaded at once, " +
+[Command(Description = "Creates a folder of model tests in the user's extensions — a project, <id>.tests (model tests load only from folders ending in .tests) — with one C# suite (src\\<Name>.cs) of three example tests (or a ready suite, see 'template'), compiled and loaded at once, " +
                        "with its version history; with 'extension' it adds one more suite to that folder instead. Edit it with WriteExtensionFile; every save reloads the tests. Returns the extension.")]
 public sealed class CreateModelTestSuite(ExtensionManager manager) : ICommand<CreateModelTestSuiteRequest, ExtensionSummary>
 {

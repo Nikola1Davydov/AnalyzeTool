@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using AnalyseTool.Hosting.Commands;
+using AnalyseTool.Hosting.WebView.Automation;
 using AnalyseTool.Hosting.WebView.ClientApp;
 using AnalyseTool.Hosting.WebView.Runtime;
 using AnalyseTool.Hosting.WebView.Transport;
@@ -51,6 +52,7 @@ public sealed partial class WebViewHost : ContentControl, IDisposable
     private ExternalPage? _page;
     private readonly List<ExternalPage> _mounted = [];
     private readonly HashSet<string> _frameScripts = new(StringComparer.Ordinal);
+    private readonly TaskCompletionSource<PageDriver> _driver = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private bool _initializing;
 
     internal WebViewHost(WebViewServices services, string route)
@@ -68,6 +70,18 @@ public sealed partial class WebViewHost : ContentControl, IDisposable
     /// <summary>Gets the external page the host shows, or <see langword="null" /> for a route of ClientApp.</summary>
     public ExternalPage? Page => _page;
 
+    /// <summary>
+    ///     Gets the commands the page may call when an AI client operates it; <see langword="null" /> for a page of the user,
+    ///     which may call every command.
+    /// </summary>
+    internal Func<string, bool>? AutomationCommands { get; init; }
+
+    /// <summary>Gets whether the user sees a pointer do what the AI client does.</summary>
+    internal bool AutomationAnimated { get; init; }
+
+    /// <summary>Gets what operates the page, once it navigates; only with <see cref="AutomationCommands" />.</summary>
+    internal Task<PageDriver> Driver => _driver.Task;
+
     /// <summary>Gets the route the host shows, for example <c>/families</c>.</summary>
     public string Route => _route;
 
@@ -81,6 +95,8 @@ public sealed partial class WebViewHost : ContentControl, IDisposable
     /// <inheritdoc />
     public void Dispose()
     {
+        _driver.TrySetException(new ObjectDisposedException(nameof(WebViewHost)));
+        _ = _driver.Task.Exception; // observed: nobody may be waiting
         _transport?.Detach();
         _transport = null;
         _webView?.Dispose();
@@ -97,6 +113,8 @@ public sealed partial class WebViewHost : ContentControl, IDisposable
         if (WebViewEnvironmentProvider.GetRuntimeVersion() is null)
         {
             LogRuntimeMissing(_services.Logger);
+            _driver.TrySetException(new CommandException(PageErrorCodes.PageFailed, "The Microsoft Edge WebView2 Runtime is not installed."));
+            _ = _driver.Task.Exception;
             ShowMessage("The Microsoft Edge WebView2 Runtime is not installed.", "Install the WebView2 Runtime",
                 WebViewEnvironmentProvider.RuntimeDownloadUrl);
             return;
@@ -117,9 +135,13 @@ public sealed partial class WebViewHost : ContentControl, IDisposable
 
             _transport = new WebViewTransport(webView.CoreWebView2, Dispatcher, _services.Executor,
                 // An external page is held to its own origin by the navigation guard; ClientApp by its source
-                _services.Security.RestrictNavigation && _page is null ? _services.Source : null, _services.SerializerOptions.Value, _services.Events, _services.Logger);
+                _services.Security.RestrictNavigation && _page is null ? _services.Source : null, _services.SerializerOptions.Value, _services.Events, _services.Logger)
+            {
+                AllowsCommand = AutomationCommands
+            };
             _transport.Attach();
             _webView = webView;
+            var driver = AutomationCommands is null ? null : await PageDriver.AttachAsync(webView.CoreWebView2, () => _transport?.IsBusy ?? false, AutomationAnimated, AskUserAsync);
 
             if (_page is not null)
             {
@@ -129,10 +151,17 @@ public sealed partial class WebViewHost : ContentControl, IDisposable
             {
                 webView.CoreWebView2.Navigate(_services.Source.GetUrl(_route));
             }
+
+            if (driver is not null)
+            {
+                _driver.TrySetResult(driver);
+            }
         }
         catch (Exception exception)
         {
             LogInitializationFailed(_services.Logger, exception);
+            _driver.TrySetException(new CommandException(PageErrorCodes.PageFailed, $"The page could not be loaded: {exception.Message}", exception));
+            _ = _driver.Task.Exception;
             ShowMessage($"The page could not be loaded: {exception.Message}", null, null);
         }
         finally
@@ -257,6 +286,26 @@ public sealed partial class WebViewHost : ContentControl, IDisposable
         }
 
         LogNavigationBlocked(_services.Logger, uri);
+    }
+
+    /// <summary>Shows a dialog of a page an AI client uses to the user.</summary>
+    private async Task<bool> AskUserAsync(CoreWebView2ScriptDialogKind kind, string message)
+    {
+        // After the event of the WebView: a modal dialog inside it would block the WebView
+        return await Dispatcher.InvokeAsync(() =>
+        {
+            var window = Window.GetWindow(this);
+            var (text, buttons) = kind switch
+            {
+                CoreWebView2ScriptDialogKind.Confirm => (message, MessageBoxButton.OKCancel),
+                CoreWebView2ScriptDialogKind.Prompt => ($"{message}\n\nThis window cannot ask for a text. Open the button yourself to answer.", MessageBoxButton.OK),
+                _ => (message, MessageBoxButton.OK)
+            };
+            var answer = window is null
+                ? MessageBox.Show(text, "AnalyseTool", buttons)
+                : MessageBox.Show(window, text, window.Title, buttons);
+            return answer == MessageBoxResult.OK && kind != CoreWebView2ScriptDialogKind.Prompt;
+        });
     }
 
     private void ShowMessage(string text, string? linkText, string? linkUrl)

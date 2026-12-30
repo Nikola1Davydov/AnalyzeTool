@@ -83,7 +83,7 @@ public sealed class ExtensionCatalog(ExtensionPaths paths, string revitVersion)
         var result = new List<ExtensionTab>();
         foreach (var root in paths.GetRoots().Where(root => root.Zone == zone && Directory.Exists(root.Path)))
         {
-            foreach (var directory in Directory.GetDirectories(root.Path).Where(ButtonFolder.IsTab))
+            foreach (var directory in Folders(root.Path, null).Where(ButtonFolder.IsTab))
             {
                 try
                 {
@@ -116,16 +116,22 @@ public sealed class ExtensionCatalog(ExtensionPaths paths, string revitVersion)
         return Scan().FirstOrDefault(descriptor => string.Equals(descriptor.Id, id, StringComparison.OrdinalIgnoreCase));
     }
 
-    /// <summary>Scans one root.</summary>
+    /// <summary>Scans one root. A folder that cannot be read is a problem of its own: the others still load.</summary>
     public IReadOnlyList<ExtensionDescriptor> ScanRoot(ExtensionRoot root, IDictionary<string, string>? problems = null)
     {
         var result = new List<ExtensionDescriptor>();
         if (!Directory.Exists(root.Path))
         {
+            // A share that is away: the watcher loads its buttons once it is back
+            if (root.Zone == ExtensionZone.Company || !root.IsDefault)
+            {
+                problems?.TryAdd(root.Path, "The folder cannot be reached. Its buttons load as soon as it can.");
+            }
+
             return result;
         }
 
-        foreach (var directory in Directory.GetDirectories(root.Path))
+        foreach (var directory in Folders(root.Path, problems))
         {
             var name = Path.GetFileName(directory);
             // The work folders of an install, even when a crash left them with a plugin.json inside
@@ -142,7 +148,7 @@ public sealed class ExtensionCatalog(ExtensionPaths paths, string revitVersion)
                 {
                     tab = ReadTab(directory, root.Zone);
                 }
-                catch (InvalidDataException exception)
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
                 {
                     problems?.TryAdd(directory, exception.Message);
                     continue;
@@ -160,7 +166,7 @@ public sealed class ExtensionCatalog(ExtensionPaths paths, string revitVersion)
             {
                 if (name == RevitVersion)
                 {
-                    foreach (var legacy in Directory.GetDirectories(directory))
+                    foreach (var legacy in Folders(directory, problems))
                     {
                         Add(result, legacy, root.Zone, true, problems);
                     }
@@ -225,6 +231,19 @@ public sealed class ExtensionCatalog(ExtensionPaths paths, string revitVersion)
         }
 
         return string.IsNullOrWhiteSpace(manifest.EntryAssembly) ? ExtensionKind.Page : ExtensionKind.Dll;
+    }
+
+    private static string[] Folders(string directory, IDictionary<string, string>? problems)
+    {
+        try
+        {
+            return Directory.GetDirectories(directory);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            problems?.TryAdd(directory, exception.Message);
+            return [];
+        }
     }
 
     private void Add(List<ExtensionDescriptor> result, string directory, ExtensionZone zone, bool isLegacy, IDictionary<string, string>? problems, ExtensionTab? tab = null)

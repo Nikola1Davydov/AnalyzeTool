@@ -71,6 +71,15 @@ public sealed class ExtensionPaths(string profileRoot, OrganizationPolicy? polic
     /// <summary>Gets the folder of installed packages.</summary>
     public string ManagedRoot => Path.Combine(ProfileRoot, "extensions-dist");
 
+    /// <summary>Gets the folder of what AnalyseTool ships itself, written at start: a part of the add-in, so no rule about the user's own buttons concerns it.</summary>
+    public string BundledRoot => Path.Combine(ProfileRoot, "extensions-bundled");
+
+    /// <summary>Whether a folder is one AnalyseTool ships (in <see cref="BundledRoot" />): nothing but AnalyseTool writes there.</summary>
+    public bool IsBundled(string directory)
+    {
+        return Path.GetFullPath(directory).StartsWith(Path.GetFullPath(BundledRoot) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+    }
+
     /// <summary>The folder of <see cref="GitHubRoot" /> for downloads and swaps: no root of extensions.</summary>
     internal const string GitHubWorkFolder = ".work";
 
@@ -109,13 +118,14 @@ public sealed class ExtensionPaths(string profileRoot, OrganizationPolicy? polic
     }
 
     /// <summary>
-    ///     Gets every root: the organization's first, then the two built-in ones, the user's and the repositories — of two
+    ///     Gets every root: the organization's first, then what AnalyseTool ships, the two built-in ones, the user's and the repositories — of two
     ///     extensions with one id the first wins. What the rules of the organization forbid is no root: it stays on disk and
     ///     does not load.
     /// </summary>
     public IReadOnlyList<ExtensionRoot> GetRoots()
     {
         var roots = Policy.CompanyFolders.Select(path => new ExtensionRoot(path, ExtensionZone.Company, true)).ToList();
+        roots.Add(new ExtensionRoot(BundledRoot, ExtensionZone.Managed, true));
         if (Policy.OwnButtonsAllowed)
         {
             roots.Add(new ExtensionRoot(ManagedRoot, ExtensionZone.Managed, true));
@@ -156,6 +166,12 @@ public sealed class ExtensionPaths(string profileRoot, OrganizationPolicy? polic
         }
     }
 
+    /// <summary>Gets the roots the settings list: every one but the folder of what AnalyseTool ships itself.</summary>
+    public IReadOnlyList<ExtensionRoot> GetListedRoots()
+    {
+        return GetRoots().Where(root => !SamePath(root.Path, BundledRoot)).ToList();
+    }
+
     /// <summary>Stops a command that would give the user a button of their own when the organization does not allow it.</summary>
     /// <exception cref="CommandException"><see cref="CommandErrorCodes.ManagedByPolicy" />.</exception>
     public void RequireOwnButtons()
@@ -168,7 +184,7 @@ public sealed class ExtensionPaths(string profileRoot, OrganizationPolicy? polic
     {
         RequireOwnButtons();
         var full = Path.GetFullPath(path.Trim());
-        if (SamePath(full, DevRoot) || SamePath(full, ManagedRoot) || SamePath(full, GitHubRoot) || RepositoryOf(full) is not null)
+        if (SamePath(full, DevRoot) || SamePath(full, ManagedRoot) || SamePath(full, BundledRoot) || SamePath(full, GitHubRoot) || RepositoryOf(full) is not null)
         {
             return full;
         }

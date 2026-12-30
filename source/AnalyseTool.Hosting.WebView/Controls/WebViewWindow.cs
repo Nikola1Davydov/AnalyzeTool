@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
 
@@ -36,10 +37,21 @@ public sealed class WebViewWindow : Window
         MinHeight = 240;
         Content = host;
 
-        _ = new WindowInteropHelper(this) { Owner = owner };
+        PlaceOver(this, owner);
         Closed += (_, _) => host.Dispose();
     }
 
     /// <summary>Gets the WebView surface of the window.</summary>
     public WebViewHost Host { get; }
+
+    /// <summary>Opens a window in the middle of its owner; of the screen, when the owner is minimized or there is none.</summary>
+    internal static void PlaceOver(Window window, nint owner)
+    {
+        _ = new WindowInteropHelper(window) { Owner = owner };
+        window.WindowStartupLocation = owner == 0 || IsIconic(owner) ? WindowStartupLocation.CenterScreen : WindowStartupLocation.CenterOwner;
+    }
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool IsIconic(nint window);
 }

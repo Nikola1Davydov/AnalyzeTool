@@ -260,10 +260,11 @@ const update: UpdateInfo = {
 // `?managed` in the address: how the pages look when the organization locked everything
 const managed = typeof location !== "undefined" && location.href.includes("managed");
 const policy: PolicyInfo = {
-  aiClients: !managed, executeCode: !managed, ownButtons: !managed, gitHubButtons: true, gitHubAuthors: managed ? ["acme", "acme-lab/buttons"] : [], updateCheck: !managed,
+  aiClients: !managed, executeCode: !managed, aiPages: !managed, ownButtons: !managed, gitHubButtons: true, gitHubAuthors: managed ? ["acme", "acme-lab/buttons"] : [], updateCheck: !managed,
 };
 const mcp: McpInfo = {
   scripting: false,
+  pages: false,
   enabled: !managed,
   state: managed ? "off" : "listening",
   url: mcpUrl,
@@ -711,6 +712,19 @@ const testSuites: ModelTestList = {
         { id: "sikla-test.SiklaTest/sheet-numbers-are-unique", name: "Sheet numbers are unique", description: "Sheets · SHEET_NUMBER · not empty, unique", kind: "Rule", severity: "Error", traits: ["Discipline=Documentation"], slow: false, skip: null, file: "src\\SiklaTest.cs", line: 70, fix: null, categories: [{ name: "Sheets", api: "OST_Sheets" }], elementClass: null, parameter: { name: "Sheet Number", api: "SHEET_NUMBER" }, typeParameter: false, value: null, checks: "not empty, unique", filtered: false },
       ],
     },
+    // The tests AnalyseTool comes with: installed, read-only
+    {
+      id: "analysetool-tests.ModelHealth",
+      name: "Model health",
+      extensionId: "analysetool-tests",
+      extensionName: "AnalyseTool",
+      directory: "C:\\Users\\you\\AppData\\Local\\AnalyseTool\\extensions-bundled\\analysetool.tests",
+      readOnly: true,
+      tests: [
+        { id: "analysetool-tests.ModelHealth/duplicate-instances", name: "No duplicate instances", description: "Whole model · code", kind: "Model", severity: "Error", traits: ["Kind=Health"], slow: false, skip: null, file: "src\\ModelHealth.cs", line: 20, fix: null, categories: [], elementClass: null, parameter: null, typeParameter: false, value: null, checks: null, filtered: false },
+        { id: "analysetool-tests.ModelHealth/levels-pinned", name: "Level is pinned", description: "Level · code", kind: "Check", severity: "Warning", traits: ["Kind=Health"], slow: false, skip: null, file: "src\\ModelHealth.cs", line: 72, fix: "Pin", categories: [], elementClass: "Level", parameter: null, typeParameter: false, value: null, checks: null, filtered: false },
+      ],
+    },
   ],
 };
 const testAccepted = new Set<string>(Array.from({ length: 6 }, (_, index) => `door-${500 + index}||`));
@@ -860,6 +874,11 @@ registerMocks({
   SetScriptingEnabled: async (payload) => {
     await delay(200);
     mcp.scripting = (payload as { enabled: boolean }).enabled;
+    return { ...mcp };
+  },
+  SetAiPagesEnabled: async (payload) => {
+    await delay(200);
+    mcp.pages = (payload as { enabled: boolean }).enabled;
     return { ...mcp };
   },
   OpenPath: (payload) => {

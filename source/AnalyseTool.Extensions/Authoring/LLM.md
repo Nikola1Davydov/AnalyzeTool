@@ -10,6 +10,9 @@ functionality **without rebuilding the host**: an extension is a folder of C# so
 an HTML page) that AnalyseTool compiles inside Revit. Saving a file reloads the extension by itself; every
 folder has its own version history (git) that the user controls from the AnalyseTool window.
 
+The same way you write **model tests**: checks of the open model in C#, what unit tests are to code. They validate the
+user's model, and they are **your way to check your own work** whenever you change one (§11).
+
 ---
 
 ## 1. What to generate
@@ -18,6 +21,7 @@ folder has its own version history (git) that the user controls from the Analyse
 | --- | --- | --- | --- |
 | **C# sources** | `.cs` files in a button folder that AnalyseTool compiles (§1.1, §5) | **ADDS** commands | **always — this is the default** |
 | **JS / UI** | an HTML page | **CONSUMES** commands via `AT.invoke(...)` | when the extension needs a page |
+| **Model tests** | `.cs` files in a folder `<name>.tests` (§11) | **CHECK** the open model, repair what fails | when a model must keep rules (a BEP, naming, required parameters, clashes) — not a button that lists errors |
 | **C# project** | a `.dll` per Revit year the author builds (§4) | ADDS commands | only for NuGet packages with dependencies, native libraries, embedded resources or closed code — decide with §4.1 |
 
 **The principle:** C# extensions *add* commands to a shared pipeline; JS pages *consume* them.
@@ -741,6 +745,7 @@ Connected over MCP you run the whole loop yourself — AnalyseTool exposes it as
 | Read / write code | `ListExtensionFiles`, `ReadExtensionFile`, `WriteExtensionFile { id, path, content }` | Writing reloads at once; the answer carries the compiler diagnostics. |
 | Check it | `BuildExtension { id }` | `success` and diagnostics with file/line/column. |
 | Try it | the command itself (`<id>.<Command>`), or `ExecuteCode` for a throwaway snippet | Its result. |
+| Try its page | `OpenButtonPage { key: "<id>/<name>" }`, then `ActOnPage { action, element?, text? }`, `ReadPage`, `CapturePage` | What the page shows as text, with a number for everything that can be operated, and its script errors. Off until the user allows it (`ai_pages_off`: ask them). Open it again after changing its files. The page then calls only commands that are open to AI clients: not those with `HiddenFromMcp`, not the settings of AnalyseTool. |
 | Keep it | `SaveExtensionVersion { id, message }` | The new version (null when nothing changed). |
 | History | `GetExtensionVersions`, `GetExtensionDiff { id, from?, to? }`, `RestoreExtensionVersion`, `PinExtensionVersion` | Versions, diffs, restore and pin. |
 
@@ -771,6 +776,8 @@ Connected over MCP you run the whole loop yourself — AnalyseTool exposes it as
 - **ALWAYS** return a named record or class, not an anonymous object or `object`: an AI client sees its schema, so it
   knows what comes back. The schema has the names and enum values as they are written (an enum is a number unless it
   has `[JsonConverter(typeof(StringEnumConverter))]`).
+- **ALWAYS** check a change of the model with the model tests: before it, and on the changed elements after it. Correct
+  what you broke, report what failed before (§11). **NEVER** accept failures or loosen a test to make it pass.
 - **NEVER** ship copies of `AnalyseTool.Sdk` / Revit API / `Newtonsoft.Json` in the extension output.
 - **NEVER** touch the WebView, sockets, or threads from a command — return a serializable object.
 - **Category names are language-specific.** On a German Revit a wall's category is `"Wände"`, not
@@ -805,6 +812,7 @@ model) in the payload or from your own settings file, and run the call **outside
 - [ ] `[RevitCommand]` with a clear `Description`; `ReadOnly`/`Destructive` set correctly; a
       `[Description]` on every input field.
 - [ ] UI: `index.html` calling `window.AT.invoke(...)`; `base: "./"` if framework-built.
+- [ ] It changes the model: run it with the user's yes, then the model tests on the changed elements (§11).
 - [ ] Tell the user where the folder is; a saved file reloads by itself, and the button appears without a restart.
 
 ---
@@ -872,13 +880,14 @@ public sealed class BepProjectX : IModelTestSuite
 | Builder | What it declares |
 | --- | --- |
 | `s.Elements(params BuiltInCategory[])`, `s.Elements<T>()` | The elements (instances; `Elements<WallType>()` for types). `.Where(e => …)` filters. |
-| `.Parameter(name \| BuiltInParameter)`, `.TypeParameter(…)`, `.TypeName()`, `.Value(label, e => …)` | A **rule** on one value. Conditions: `NotEmpty()`, `Equal(text)`, `Matches(regex)`, `OneOf(…)`, `InRange(min, max)` (in Revit's internal units: lengths in feet, so `InRange(100.Mm(), 20000.Mm())`, areas `1.M2()`, volumes `0.5.M3()`, angles `45.Deg()`; a failure shows the value in the project's units), `Unique()`. The first that fails is the message; a missing parameter fails every condition. |
+| `.Parameter(name \| BuiltInParameter)`, `.TypeParameter(…)`, `.TypeName()`, `.Value(label, e => …)` | A **rule** on one value. Conditions: `NotEmpty()`, `Equal(text)`, `Matches(regex)`, `OneOf(…)`, `NotMatches(regex)` and `NotOneOf(…)` (what a standard forbids — «Copy 1», «Generic», «Room»; a blank value passes them, `NotEmpty` catches it; Sdk 1.4+), `InRange(min, max)` (in Revit's internal units: lengths in feet, so `InRange(100.Mm(), 20000.Mm())`, areas `1.M2()`, volumes `0.5.M3()`, angles `45.Deg()`; a failure shows the value in the project's units), `Unique()`. The first that fails is the message; a missing parameter fails every condition. |
 | `.Check(name, (element, m) => …)` | Code per element. |
 | `s.Test(name, m => …)` | Code once for the model. |
 | `.Fix(label, e => …)`, `.FixValue(text)` | A repair for failing elements; it runs in one transaction AnalyseTool opens (one Ctrl+Z). |
 | `.Id(id)`, `.Name(name)`, `.Severity(…)`, `.Trait(name, value)`, `.Slow()`, `.Skip(reason)` | Options; call them last, they end the chain. |
 
-Inside a body, `m.Document` is the model, `m.Elements(…)` collects, `m.Assert` records failures — `True`, `NotEmpty`,
+Inside a body, `m.Document` is the model, `m.Elements(…)` collects, `m.Assert` records failures — `True`, `NotEmpty`
+(by name, or by `BuiltInParameter` in Sdk 1.4+: each parameter a case of its own),
 `Empty(items, message)` (each item fails; an element item is the failing element), `Fail`, `Inconclusive` — and an
 optional `Evidence { Element, Related, Point, Box, Key }` tells the page what to select and draw: with a `Box` or `Point`
 (where two solids overlap, where a gap is too small) **Highlight** draws only that place, in red;
@@ -899,10 +908,30 @@ Realistic display style does not show the highlight: Shaded, Consistent Colors o
 - **Severity** says how loud a failure is: `TestSeverity.Error` (the default: must be fixed) is red, `Warning` (should be
   fixed) orange, `Info` (worth knowing) blue without a mark on the tile. The page counts them apart and lists the worst
   first. The status stays `failed` for all three: read `severity` from `GetModelTests` when you report a run.
+- **Check your own changes with them**, as code is checked with unit tests: `RunModelTests { includeSlow: false,
+  maxCases: 5 }` before a change of the model and at the end, `{ elementIds: [...], maxCases: 5 }` on the changed
+  elements in between. Correct what you broke; report what failed before, do not repair it unasked.
+- **Keep tests fast**: rules and `Check` rather than `Test` (only they run on chosen elements; `Unique` still compares
+  with the whole model), Revit's filters before LINQ, boxes before solids, nothing collected twice in a loop. The result
+  has `milliseconds` per test; `.Slow()` is for what stays above about a second.
 - **Keep `Define` cheap**: it runs at every load and has no model. Collect in the lambdas.
 
-Over MCP: `CreateModelTestSuite { name, template? }` (a folder `<id>.tests` with an example suite; `template: "DocumentHealth"` gives
-the usual checks of a model — warnings, imports, rooms, unused types, views, sheets, links — to change), `GetModelTests`, `RunModelTests { suite?,
-tests?, trait?, elementIds?, includeSlow? }`, `GetModelTestResults`, `FixModelTestCases { testId, keys? }`,
+**The tests AnalyseTool comes with.** The folder **AnalyseTool** (id `analysetool-tests`,
+`extensions-bundled\analysetool.tests`) holds the suites Model health and Naming. AnalyseTool writes it at start and
+updates it with itself: run it and accept its failures (its baseline is kept in the profile), but never write its
+files — an update undoes them, and the tools refuse. To change one of its tests, start a suite of the user's own
+from the same template.
+
+**Ready suites.** `CreateModelTestSuite { name, template }` starts a suite from a template, also offered by the
+pane's New folder / New suite: `Examples` (default: three tests, one of each kind), `ModelHealth` (runs as it is on
+any model: Revit warnings and duplicates, links and CAD pinned, loaded and on relative paths, CAD not imported,
+levels and grids pinned, rooms placed and enclosed, empty sheets, views on no sheet or without a template, unused view
+templates, tags of the open plan, in-place families, groups of one element or placed once, duplicate types, what to
+purge, project information, file size) and `Naming` (no «Copy 1» or «(1)», no Generic or Default types placed,
+sheet, view, room, family and material names; the masks of an office are `.Skip(…)`ped until set). Read them as
+examples of every part of this section; every test has an `.Id`, so changing its name or rule keeps its baseline.
+
+Over MCP: `CreateModelTestSuite { name, template? }` (a folder `<id>.tests` with an example or ready suite), `GetModelTests`, `RunModelTests { suite?,
+tests?, trait?, elementIds?, includeSlow?, maxCases? }`, `GetModelTestResults`, `FixModelTestCases { testId, keys? }`,
 `AcceptModelTestFailures { testId, keys?, remove? }`. A good loop: write the test, run it, read what failed, refine
 the rule or offer the repair — then save a version.

@@ -52,7 +52,10 @@ public sealed record ModelTestInfo(
 /// <param name="ExtensionName">The name of that extension: the folder the Tests tab shows the suite in.</param>
 /// <param name="Directory">The extension folder: the files of the tests are relative to it.</param>
 /// <param name="Tests">Its tests in the order declared.</param>
-/// <param name="ReadOnly">Someone else changes it, on GitHub or in a folder of the organization: no suite is added to it here.</param>
+/// <param name="ReadOnly">
+///     Someone else changes it — the tests AnalyseTool ships, an installed package, GitHub or a folder of the organization:
+///     it runs and its failures can be accepted, but no suite is added to it here.
+/// </param>
 public sealed record ModelTestSuiteInfo(string Id, string Name, string ExtensionId, string ExtensionName, string Directory, IReadOnlyList<ModelTestInfo> Tests, bool ReadOnly = false);
 
 /// <summary>A failing, broken or undecided case of a test: one element, or the model.</summary>

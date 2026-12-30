@@ -571,10 +571,19 @@ public sealed partial class ExtensionManager(ExtensionHost host, ExtensionCatalo
         return descriptor;
     }
 
-    /// <summary>An extension whose files may change here: buttons from GitHub and of the organization only run, their author changes them.</summary>
+    /// <summary>
+    ///     An extension whose files may change here: buttons from GitHub and of the organization only run, their author changes
+    ///     them, and the model tests AnalyseTool ships follow its version.
+    /// </summary>
     private ExtensionState Changeable(string id)
     {
         var state = Get(id);
+        if (paths.IsBundled(state.Descriptor.Directory))
+        {
+            throw new CommandException(ExtensionErrorCodes.ExtensionManaged,
+                $"'{id}' comes with AnalyseTool and only runs here: its next start would undo a change. To change it, start a suite of your own from its template.");
+        }
+
         return state.Descriptor.Zone.IsReadOnly() ? throw Shared(id, state.Descriptor.Zone, state.Descriptor.Directory) : state;
     }
 

@@ -123,6 +123,30 @@ public sealed class McpServerTests
 
     [Test]
     [MethodDataSource(nameof(ProtocolVersions))]
+    public async Task CallTool_NothingFromAToolWithAnOutputSchema_IsAnEmptyObject(string protocolVersion)
+    {
+        await using var server = await McpTestServer.StartAsync(typeof(McpGreetCommand));
+        var schema = JsonSerializer.SerializeToElement(new { type = "object" });
+        server.Registry.SetGroup("acme", [Nothing("acme.Typed", schema), Nothing("acme.Plain", null)]);
+        await using var client = await server.ConnectAsync(protocolVersion);
+
+        var typed = await client.CallToolAsync("acme.Typed");
+        var plain = await client.CallToolAsync("acme.Plain");
+
+        await Assert.That(typed.IsError ?? false).IsFalse();
+        await Assert.That(TextOf(typed)).IsEqualTo("null");
+        await Assert.That(typed.StructuredContent?.GetRawText()).IsEqualTo("{}");
+        await Assert.That(plain.StructuredContent).IsNull();
+
+        static CommandDescriptor Nothing(string name, JsonElement? output) =>
+            new(name, typeof(object), null, typeof(object), "Returns nothing.", (_, _, _) => Task.FromResult<object?>(null))
+            {
+                Annotations = new CommandAnnotations(ExposeToMcp: true, ReadOnly: true, Destructive: false, InputSchema: null, OutputSchema: output)
+            };
+    }
+
+    [Test]
+    [MethodDataSource(nameof(ProtocolVersions))]
     public async Task CallTool_ImageResult_IsAnImageWithItsCaption(string protocolVersion)
     {
         await using var server = await McpTestServer.StartAsync(typeof(McpPictureCommand));
@@ -374,6 +398,7 @@ internal sealed class McpTestServer : IAsyncDisposable
         Port = port;
         Server = host.Services.GetRequiredService<McpHttpServer>();
         Log = host.Services.GetRequiredService<LogRecorder>();
+        Registry = host.Services.GetRequiredService<CommandRegistry>();
         Url = new Uri($"http://localhost:{port}/mcp");
         Token = File.Exists(connectionFile) ? JsonDocument.Parse(File.ReadAllText(connectionFile)).RootElement.GetProperty("token").GetString()! : "";
     }
@@ -387,6 +412,8 @@ internal sealed class McpTestServer : IAsyncDisposable
     public McpHttpServer Server { get; }
 
     public LogRecorder Log { get; }
+
+    public CommandRegistry Registry { get; }
 
     public static Task<McpTestServer> StartAsync(params Type[] commands)
     {

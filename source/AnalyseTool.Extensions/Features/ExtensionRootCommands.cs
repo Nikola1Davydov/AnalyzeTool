@@ -17,7 +17,7 @@ public sealed class GetExtensionRoots(ExtensionPaths paths) : ICommand<Extension
     /// <inheritdoc />
     public Task<ExtensionRoots> ExecuteAsync(CommandContext context)
     {
-        return Task.FromResult(new ExtensionRoots(paths.GetRoots(), paths.AuthoringRoot));
+        return Task.FromResult(new ExtensionRoots(paths.GetListedRoots(), paths.AuthoringRoot));
     }
 }
 
@@ -34,7 +34,7 @@ public sealed class AddExtensionRoot(ExtensionPaths paths, ExtensionHost host, E
         paths.AddRoot(request.Path);
         watcher.RefreshRoots();
         await host.ReloadAllAsync(context.CancellationToken).ConfigureAwait(false);
-        return new ExtensionRoots(paths.GetRoots(), paths.AuthoringRoot);
+        return new ExtensionRoots(paths.GetListedRoots(), paths.AuthoringRoot);
     }
 }
 
@@ -48,7 +48,7 @@ public sealed class RemoveExtensionRoot(ExtensionPaths paths, ExtensionHost host
         paths.RemoveRoot(request.Path);
         watcher.RefreshRoots();
         await host.ReloadAllAsync(context.CancellationToken).ConfigureAwait(false);
-        return new ExtensionRoots(paths.GetRoots(), paths.AuthoringRoot);
+        return new ExtensionRoots(paths.GetListedRoots(), paths.AuthoringRoot);
     }
 }
 
@@ -64,6 +64,6 @@ public sealed class SetAuthoringRoot(ExtensionPaths paths) : ICommand<ExtensionR
             throw new CommandException(ExtensionErrorCodes.Invalid, error);
         }
 
-        return Task.FromResult(new ExtensionRoots(paths.GetRoots(), paths.AuthoringRoot));
+        return Task.FromResult(new ExtensionRoots(paths.GetListedRoots(), paths.AuthoringRoot));
     }
 }

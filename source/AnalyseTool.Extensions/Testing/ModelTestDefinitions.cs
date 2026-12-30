@@ -196,6 +196,31 @@ internal abstract class ValueCondition
         }
     }
 
+    internal sealed class NotMatches(string pattern) : ValueCondition
+    {
+        private readonly Regex _regex = new(pattern, RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+
+        public override string Describe() => $"not matching {pattern}";
+
+        public override string? Fails(string label, ModelValue value)
+        {
+            return Missing(label, value) ?? (string.IsNullOrEmpty(value.Text) || !_regex.IsMatch(value.Text) ? null : $"«{label}» '{value.Text}' matches {pattern}, which is not allowed");
+        }
+    }
+
+    internal sealed class NotOneOf(IReadOnlyList<string> values) : ValueCondition
+    {
+        public override string Describe() => $"none of {string.Join(", ", values)}";
+
+        public override string? Fails(string label, ModelValue value)
+        {
+            return Missing(label, value)
+                   ?? (values.Any(forbidden => string.Equals(forbidden.Trim(), value.Text?.Trim(), StringComparison.OrdinalIgnoreCase))
+                       ? $"«{label}» is '{value.Text}', which is not allowed"
+                       : null);
+        }
+    }
+
     internal sealed class InRange(double min, double max) : ValueCondition
     {
         // Revit's internal units: lengths in feet (900.Mm()), so a suite checks the same in a project in mm and one in m
@@ -374,7 +399,7 @@ internal sealed class SuiteDefinition
     /// <summary>Where the accepted failures of this suite live: the extension folder, or the profile for an installed package.</summary>
     public required string BaselineDirectory { get; init; }
 
-    /// <summary>Someone else changes its extension: it only runs here.</summary>
+    /// <summary>Someone else changes its extension — an installed package, the tests AnalyseTool ships, GitHub, the organization: run and accept, but not change.</summary>
     public bool ReadOnly { get; init; }
 
     public List<KeyValuePair<string, string>> Traits { get; } = [];
