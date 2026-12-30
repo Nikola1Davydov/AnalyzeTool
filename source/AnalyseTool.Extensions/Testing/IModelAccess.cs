@@ -23,8 +23,11 @@ internal interface IModelAccess
     /// <summary>Gets the model's title.</summary>
     string ModelTitle { get; }
 
-    /// <summary>The elements a selector picks.</summary>
-    IEnumerable<Element> Collect(ElementSelector selector);
+    /// <summary>The elements a selector picks: of the whole model, or only among the given ids, which costs as much as they are.</summary>
+    IEnumerable<Element> Collect(ElementSelector selector, IReadOnlyCollection<long>? among = null);
+
+    /// <summary>The id of an element; cheaper than <see cref="Describe" />.</summary>
+    long IdOf(Element element);
 
     /// <summary>Describes an element.</summary>
     ElementInfo Describe(Element element);

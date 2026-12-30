@@ -901,6 +901,12 @@ Realistic display style does not show the highlight: Shaded, Consistent Colors o
 - **Severity** says how loud a failure is: `TestSeverity.Error` (the default: must be fixed) is red, `Warning` (should be
   fixed) orange, `Info` (worth knowing) blue without a mark on the tile. The page counts them apart and lists the worst
   first. The status stays `failed` for all three: read `severity` from `GetModelTests` when you report a run.
+- **Check your own changes with them**, as code is checked with unit tests: `RunModelTests { includeSlow: false,
+  maxCases: 5 }` before a change of the model and at the end, `{ elementIds: [...], maxCases: 5 }` on the changed
+  elements in between. Correct what you broke; report what failed before, do not repair it unasked.
+- **Keep tests fast**: rules and `Check` rather than `Test` (only they run on chosen elements; `Unique` still compares
+  with the whole model), Revit's filters before LINQ, boxes before solids, nothing collected twice in a loop. The result
+  has `milliseconds` per test; `.Slow()` is for what stays above about a second.
 - **Keep `Define` cheap**: it runs at every load and has no model. Collect in the lambdas.
 
 **The tests AnalyseTool comes with.** The folder **AnalyseTool** (id `analysetool-tests`,
@@ -919,6 +925,6 @@ sheet, view, room, family and material names; the masks of an office are `.Skip(
 examples of every part of this section; every test has an `.Id`, so changing its name or rule keeps its baseline.
 
 Over MCP: `CreateModelTestSuite { name, template? }` (a folder `<id>.tests` with an example or ready suite), `GetModelTests`, `RunModelTests { suite?,
-tests?, trait?, elementIds?, includeSlow? }`, `GetModelTestResults`, `FixModelTestCases { testId, keys? }`,
+tests?, trait?, elementIds?, includeSlow?, maxCases? }`, `GetModelTestResults`, `FixModelTestCases { testId, keys? }`,
 `AcceptModelTestFailures { testId, keys?, remove? }`. A good loop: write the test, run it, read what failed, refine
 the rule or offer the repair — then save a version.

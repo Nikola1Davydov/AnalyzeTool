@@ -232,6 +232,45 @@ public sealed class ModelTestEngineTests
     }
 
     [Test]
+    public async Task Rule_Unique_OnChosenElements_ComparesWithTheWholeModel()
+    {
+        var model = new FakeModel();
+        model.Add(1, BuiltInCategory.OST_Rooms, parameters: ("Number", "0.14"));
+        model.Add(2, BuiltInCategory.OST_Rooms, parameters: ("Number", "0.14"));
+        model.Add(3, BuiltInCategory.OST_Rooms, parameters: ("Number", "0.15"));
+        var test = Define(s => s.Elements(BuiltInCategory.OST_Rooms).Parameter("Number").Unique()).Tests.Single();
+
+        var result = ModelTestEngine.Run(test, model, new HashSet<string>(), new ModelTestRunOptions(ElementIds: [2]), CancellationToken.None);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(result.Checked).IsEqualTo(1);
+            await Assert.That(result.Cases.Single().ElementId).IsEqualTo(2L);
+            await Assert.That(result.Cases.Single().Related).IsEquivalentTo([1L]);
+        }
+    }
+
+    [Test]
+    public async Task Run_OnChosenElements_CollectsOnlyThem()
+    {
+        var model = new FakeModel();
+        for (var id = 1; id <= 50; id++)
+        {
+            model.Add(id, BuiltInCategory.OST_Doors, parameters: ("Mark", null));
+        }
+
+        var test = Define(s => s.Elements(BuiltInCategory.OST_Doors).Parameter("Mark").NotEmpty()).Tests.Single();
+
+        var result = ModelTestEngine.Run(test, model, new HashSet<string>(), new ModelTestRunOptions(ElementIds: [7, 8]), CancellationToken.None);
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(model.Collected).IsEqualTo(2);
+            await Assert.That(result.Cases.Select(item => item.ElementId ?? 0)).IsEquivalentTo([7L, 8L]);
+        }
+    }
+
+    [Test]
     public async Task Rule_Unique_CaseKeys_DoNotDependOnWhoElseSharesTheValue()
     {
         var model = new FakeModel();

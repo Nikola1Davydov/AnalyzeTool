@@ -24,16 +24,23 @@ internal sealed class RevitModelAccess(Document document) : IModelAccess
 
     public string ModelTitle => document.Title;
 
-    public IEnumerable<Element> Collect(ElementSelector selector)
+    public IEnumerable<Element> Collect(ElementSelector selector, IReadOnlyCollection<long>? among = null)
     {
+        // Revit refuses an empty list and ids that are gone
+        var ids = among?.Select(id => new ElementId(id)).Where(id => document.GetElement(id) is not null).ToList();
+        if (ids is { Count: 0 })
+        {
+            return [];
+        }
+
+        var collector = ids is null ? new FilteredElementCollector(document) : new FilteredElementCollector(document, ids);
         if (selector.ElementClass is null)
         {
-            return new FilteredElementCollector(document)
+            return collector
                 .WhereElementIsNotElementType()
                 .WherePasses(new ElementMulticategoryFilter(selector.Categories.ToList()));
         }
 
-        var collector = new FilteredElementCollector(document);
         if (!typeof(ElementType).IsAssignableFrom(selector.ElementClass))
         {
             collector = collector.WhereElementIsNotElementType();
@@ -41,6 +48,12 @@ internal sealed class RevitModelAccess(Document document) : IModelAccess
 
         var stored = StoredClass(selector.ElementClass);
         return (stored == typeof(Element) ? collector : collector.OfClass(stored)).Where(selector.ElementClass.IsInstanceOfType);
+    }
+
+    /// <inheritdoc />
+    public long IdOf(Element element)
+    {
+        return element.Id.Value;
     }
 
     /// <summary>

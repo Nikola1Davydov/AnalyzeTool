@@ -66,9 +66,19 @@ internal sealed class FakeModel : IModelAccess
         return _order.Single(item => _items[item].Id == id);
     }
 
-    public IEnumerable<Element> Collect(ElementSelector selector)
+    /// <summary>How many elements the last <see cref="Collect" /> gave.</summary>
+    public int Collected { get; private set; }
+
+    public long IdOf(Element element)
     {
-        return _order.Where(element => selector.ElementClass is not null || selector.Categories.Contains(_items[element].Category)).ToList();
+        return _items[element].Id;
+    }
+
+    public IEnumerable<Element> Collect(ElementSelector selector, IReadOnlyCollection<long>? among = null)
+    {
+        var picked = _order.Where(element => among is null || among.Contains(_items[element].Id)).Where(element => selector.ElementClass is not null || selector.Categories.Contains(_items[element].Category)).ToList();
+        Collected = picked.Count;
+        return picked;
     }
 
     public ElementInfo Describe(Element element)

@@ -1,6 +1,6 @@
 ---
 name: model-tests
-description: Write, run and act on AnalyseTool model tests — checks of the open Revit model written as C# (rules on parameters, code per element, tests of the whole model), like unit tests for a BIM model. Use when the user wants to check, validate or audit a Revit model against rules (a BEP, naming, required parameters, clashes), asks what fails in the model, or mentions model tests, the Tests tab, a test suite, a baseline or accepting failures.
+description: Write, run and act on AnalyseTool model tests — checks of the open Revit model written as C# (rules on parameters, code per element, tests of the whole model), like unit tests for a BIM model. Use when the user wants to check, validate or audit a Revit model against rules (a BEP, naming, required parameters, clashes), asks what fails in the model, before and after changing a model, or mentions model tests, the Tests tab, a test suite, a baseline or accepting failures.
 ---
 
 # AnalyseTool model tests
@@ -11,7 +11,28 @@ A **folder** is a project: one extension with one or more suites, shown as a fol
 AnalyseTool pane. AnalyseTool compiles the folder, calls `Define` on load, and runs the tests in a transaction group
 that is always rolled back — **tests never change the model**; only a repair (`Fix`) the user asks for writes.
 
+**They are to a model what unit tests are to code: your way to check your own work.** Use them without being asked
+whenever you change a model — see «Check your own work».
+
 Read section **11. Model tests** of the guide (`GetAuthoringGuide`) before writing a suite: it is the contract.
+
+## Check your own work
+
+Whenever you change the model — with a button, a command, code or a repair:
+
+1. **Before**: `RunModelTests { includeSlow: false, maxCases: 5 }` and keep `failed` and `new` of every test. A model
+   without tests of its own still has the folder «AnalyseTool».
+2. **Change**, and keep the ids of the elements you made or changed.
+3. **After**: `RunModelTests { elementIds: [<those ids>], maxCases: 5 }` while you work: it looks only at your elements.
+   Tests of the whole model are skipped there, so finish with the run of step 1.
+4. **Compare**. A test that fails more than before is yours: correct your change, or tell the user what you could not
+   correct. What failed before is not: report it in a line, do not repair it unasked. **Never** make a test pass by
+   accepting its failures or by loosening the test.
+5. Something went wrong that no test caught, or the user states a rule («every door needs a mark»): offer a test for it,
+   as a fixed bug in code gets one.
+
+`maxCases` keeps the answer small: the counts are complete, the cases are examples. Ask for all cases of one test only
+when you need them: `{ tests: ["<id>"], maxCases: 500 }`.
 
 ## Write
 
@@ -73,10 +94,22 @@ Rules of thumb:
   draw it, `m.Assert.Inconclusive(...)` when Revit cannot tell, and mark it `.Slow()`.
 - Lengths in the API are feet: `900.Mm()`, `0.9.M()`.
 
+## Keep them fast
+
+A test that costs seconds is not run after every change. The result has `milliseconds` per test: look at it after
+writing one.
+
+- Prefer a rule or a `Check` on elements to a `Test` of the whole model: only those run on the elements just changed.
+- Let Revit filter: categories in `s.Elements(...)`, then quick filters (`OfClass`, `OfCategory`,
+  `BoundingBoxIntersectsFilter`); LINQ and geometry last, on the few that are left.
+- Never collect inside a loop over elements what is the same for all of them: collect once, look up in a dictionary.
+- Geometry: boxes first, solids of what remains, and each solid once.
+- `.Slow()` is for what stays above about a second after that.
+
 ## Run and report
 
 - `RunModelTests { suite: "<folder or suite id>" }` — or `tests: [...]`, `trait: "Discipline=ARC"`,
-  `elementIds: [...]`, `includeSlow: false` for a quick run without the slow ones. Without filters every test runs, as Run on the page does,
+  `elementIds: [...]`, `includeSlow: false` for a quick run without the slow ones, `maxCases: 5` for a short answer. Without filters every test runs, as Run on the page does,
   and the counts join the trend.
 - Status: `passed` = nothing **new** failed (accepted failures do not count); `failed`; `error` = **the test threw —
   a bug in the test, fix the code**, not the model; `inconclusive`; `skipped`.

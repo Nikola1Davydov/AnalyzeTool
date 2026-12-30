@@ -44,3 +44,7 @@ Sheets.tab\Numbering.panel\Renumber.pushbutton\   bundle.json, Renumber.cs, inde
 
 Use the read-only tools first (they say so in their annotations) and show the user what you found before you call a
 tool that changes the model. A changing tool runs in a transaction the user can undo in Revit.
+
+**Check your own work with the model tests, as you would with unit tests in code**: run them before you change the
+model, on the changed elements after it, and correct what you broke. The skill `model-tests` says how; do it without
+being asked.

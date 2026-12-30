@@ -21,7 +21,8 @@ internal static class ModelTestEngine
     public static ModelTestResult Run(TestDefinition test, IModelAccess access, IReadOnlySet<string> accepted, ModelTestRunOptions options, CancellationToken cancellationToken)
     {
         var stopwatch = Stopwatch.StartNew();
-        var onElements = options.ElementIds is { Count: > 0 };
+        var ids = options.ElementIds is { Count: > 0 } list ? list.ToHashSet() : null;
+        var onElements = ids is not null;
         if (test.SkipReason is { } reason)
         {
             return Skipped(test, reason);
@@ -55,11 +56,23 @@ internal static class ModelTestEngine
         }
         else
         {
+            // A value is unique in the model, not among the chosen elements: the others are read too, to compare with
+            var unique = test.Rule?.Unique == true;
             var values = new List<(Element Element, ModelValue Value)>();
             string? label = null;
-            foreach (var element in Elements(test, access, options, recorder))
+            foreach (var element in Elements(test, access, ids, unique, recorder))
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                if (unique && !IsAsked(element, ids, access))
+                {
+                    if (Read(test.Rule!, access, element, null) is { } other)
+                    {
+                        values.Add((element, other));
+                    }
+
+                    continue;
+                }
+
                 checkedCount++;
                 if (test.Kind == ModelTestKind.Check)
                 {
@@ -98,9 +111,9 @@ internal static class ModelTestEngine
                 }
             }
 
-            if (test.Rule?.Unique == true)
+            if (unique)
             {
-                Duplicates(label ?? Label(test.Rule, access), values, recorder);
+                Duplicates(label ?? Label(test.Rule!, access), values, recorder, element => IsAsked(element, ids, access));
             }
         }
 
@@ -162,16 +175,10 @@ internal static class ModelTestEngine
         return first.Length == 0 || first == ModelKeyPrefix ? null : first;
     }
 
-    private static IEnumerable<Element> Elements(TestDefinition test, IModelAccess access, ModelTestRunOptions options, CaseRecorder recorder)
+    private static IEnumerable<Element> Elements(TestDefinition test, IModelAccess access, IReadOnlySet<long>? ids, bool everyElement, CaseRecorder recorder)
     {
-        var ids = options.ElementIds is { Count: > 0 } list ? list.ToHashSet() : null;
-        foreach (var element in access.Collect(test.Selector!))
+        foreach (var element in access.Collect(test.Selector!, everyElement ? null : ids))
         {
-            if (ids is not null && !ids.Contains(access.Describe(element).Id))
-            {
-                continue;
-            }
-
             bool keep;
             try
             {
@@ -179,7 +186,11 @@ internal static class ModelTestEngine
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
-                recorder.Error(element, exception, "Where");
+                if (IsAsked(element, ids, access))
+                {
+                    recorder.Error(element, exception, "Where");
+                }
+
                 continue;
             }
 
@@ -190,7 +201,12 @@ internal static class ModelTestEngine
         }
     }
 
-    private static ModelValue? Read(ValueRuleSpec rule, IModelAccess access, Element element, CaseRecorder recorder)
+    private static bool IsAsked(Element element, IReadOnlySet<long>? ids, IModelAccess access)
+    {
+        return ids is null || ids.Contains(access.IdOf(element));
+    }
+
+    private static ModelValue? Read(ValueRuleSpec rule, IModelAccess access, Element element, CaseRecorder? recorder)
     {
         try
         {
@@ -198,7 +214,7 @@ internal static class ModelTestEngine
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            recorder.Error(element, exception, "Reading the value");
+            recorder?.Error(element, exception, "Reading the value");
             return null;
         }
     }
@@ -221,14 +237,14 @@ internal static class ModelTestEngine
         }
     }
 
-    private static void Duplicates(string label, List<(Element Element, ModelValue Value)> values, CaseRecorder recorder)
+    private static void Duplicates(string label, List<(Element Element, ModelValue Value)> values, CaseRecorder recorder, Func<Element, bool> asked)
     {
         foreach (var group in values.Where(item => !item.Value.IsBlank)
                      .GroupBy(item => item.Value.Text!.Trim(), StringComparer.OrdinalIgnoreCase)
                      .Where(group => group.Count() > 1))
         {
             var members = group.Select(item => item.Element).ToList();
-            foreach (var (element, value) in group)
+            foreach (var (element, value) in group.Where(item => asked(item.Element)))
             {
                 var others = members.Where(other => !ReferenceEquals(other, element)).ToList();
                 recorder.Add("failed", $"«{label}» '{group.Key}' is used by {others.Count} other element{(others.Count == 1 ? "" : "s")}",

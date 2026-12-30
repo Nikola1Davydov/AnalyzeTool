@@ -39,4 +39,18 @@ public sealed class ModelTestAccessTests : SeededModel
             await Assert.That(byCategory).IsEqualTo(4);
         }
     }
+
+    [Test]
+    public async Task Collect_AmongIds_OnlyThose_WithoutTheGoneAndTheEmptyList()
+    {
+        var access = new RevitModelAccess(Document);
+        var walls = new ElementSelector([BuiltInCategory.OST_Walls], null);
+        var first = access.IdOf(access.Collect(walls).First());
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(access.Collect(walls, [first, Level.Id.Value, 999_999_999]).Select(access.IdOf)).IsEquivalentTo([first]);
+            await Assert.That(access.Collect(walls, [999_999_999])).IsEmpty();
+        }
+    }
 }
