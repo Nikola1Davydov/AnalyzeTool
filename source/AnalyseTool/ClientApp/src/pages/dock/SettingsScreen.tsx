@@ -136,7 +136,7 @@ function McpSection() {
           </label>
           {policy.aiClients && !policy.aiPages && <ManagedNote>Using the pages of buttons is turned off.</ManagedNote>}
           <p className="muted small">
-            A client opens the page of one of your own buttons in a window of its own or over this pane, reads it, clicks and types. A click does what the
+            A client opens the page of one of your own buttons in a window of its own, reads it, clicks and types. A click does what the
             button on the page does, also in the model. Such a page calls only commands that are open to AI clients; the windows you
             opened are never touched.
           </p>

@@ -70,13 +70,12 @@ public static class ButtonPageAccess
 
 /// <summary>Input of <see cref="OpenButtonPage" />.</summary>
 public sealed record OpenButtonPageRequest([property: Description("The button: <extension>/<name>, e.g. \"sheets.renumber/Renumber\".")] string Key,
-    [property: Description("Show the user what you do: a pointer goes to the element and the text comes letter by letter. On by default; off is about a second faster per action.")] bool Animate = true,
-    [property: Description("true — over the AnalyseTool pane, next to the model; false — in a window of its own. Without it: where the button opens its page for the user.")] bool? InPane = null);
+    [property: Description("Show the user what you do: a pointer goes to the element and the text comes letter by letter. On by default; off is about a second faster per action.")] bool Animate = true);
 
 /// <summary>Opens the page of a button of the user for an AI client.</summary>
 [McpTool(Destructive = true, Title = "Open the page of a button")]
 [Command(Description =
-    "Opens the page (index.html) of one of the user's own buttons in a window of its own or over the AnalyseTool pane, marked for the user as used by an AI client, and returns what it shows. " +
+    "Opens the page (index.html) of one of the user's own buttons in a window of its own, marked for the user as used by an AI client, and returns what it shows. " +
     "One page at a time: another one takes its place, and the same one again is loaded anew — do that after changing its files. " +
     "The content is text; what can be operated has a number, e.g. [3] button \"Run\": use it with ActOnPage. " +
     "errors — the script errors of the page; notes — its dialogs; busy — a command of it still runs, ReadPage again. " +
@@ -90,8 +89,7 @@ public sealed class OpenButtonPage(AiPageSwitch pages, ButtonCatalog catalog, Co
         pages.Require();
         var entry = ButtonPageAccess.Find(catalog, request.Key);
         return automation.OpenAsync(ExtensionPages.For(entry.Source.Extension, entry.Button), ButtonUsageStore.Normalize(entry.Button.Name),
-            command => ButtonPageAccess.Allows(registry, command),
-            new PageOpenOptions(request.Animate, request.InPane ?? ButtonRunner.IsDockable(entry.Source.Extension, entry.Button)), context.CancellationToken);
+            command => ButtonPageAccess.Allows(registry, command), request.Animate, context.CancellationToken);
     }
 }
 

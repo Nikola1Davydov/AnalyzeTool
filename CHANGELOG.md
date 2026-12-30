@@ -9,7 +9,7 @@
 - 🩹 **The result schema of your commands says what really comes back**: it promised camelCase names and enum texts while the answer has the C# names and numbers, so a strict AI client could reject the answer.
 - 🏢 **Rules for an organization**: IT sets them once by group policy or Intune, with the template `Policies\AnalyseTool.admx` next to the add-in — whether AI clients may connect and run any C#, whether users may have buttons of their own, whether and from whom buttons come from GitHub, and whether AnalyseTool looks for new versions. A locked setting says «Managed by your organization». Without rules everything stays as it was.
 - 📁 **Buttons of the organization**: folders IT names, usually on a network share, whose buttons every user gets. They only run; AnalyseTool never writes there.
-- 🖱 **AI clients can use the pages of your buttons**: they open one in a window of its own or over the pane, next to the model, read it, click, type and take a picture, and you see a pointer do it — to try a button they wrote, for example. Off until you turn it on in profile › AI clients; never for buttons from GitHub or your organization, whose IT can forbid it.
+- 🖱 **AI clients can use the pages of your buttons**: they open one in a window of its own, read it, click, type and take a picture, and you see a pointer do it — to try a button they wrote, for example. Off until you turn it on in profile › AI clients; never for buttons from GitHub or your organization, whose IT can forbid it.
 - 🪟 **Windows open in the middle of Revit**, not wherever Windows puts the next one.
 
 ## [2.2.0] / 2026-12-30
