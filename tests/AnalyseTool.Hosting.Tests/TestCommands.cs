@@ -228,11 +228,17 @@ public struct PlainSettings
     public int Level { get; set; }
 }
 
-public sealed class SlowCommand : ICommand<string>
+/// <summary>Runs until the watchdog noted it: a fixed time is too short on a busy CI runner. Gives up after half a minute.</summary>
+public sealed class SlowCommand(LogRecorder log) : ICommand<string>
 {
     public async Task<string> ExecuteAsync(CommandContext context)
     {
-        await Task.Delay(120, context.CancellationToken);
+        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+        while (stopwatch.Elapsed < TimeSpan.FromSeconds(30) && !log.Entries.Any(entry => entry.Message.Contains("still running")))
+        {
+            await Task.Delay(10, context.CancellationToken);
+        }
+
         return "done";
     }
 }
