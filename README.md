@@ -160,11 +160,11 @@ A command is one class:
 using AnalyseTool.Sdk;
 using Autodesk.Revit.DB;
 
-[RevitCommand(Description = "Counts the walls in the active document.", ReadOnly = true, OutputType = typeof(WallCount))]
-public sealed class CountWalls : IRevitTask
+[RevitCommand(Description = "Counts the walls in the active document.", ReadOnly = true)]
+public sealed class CountWalls : RevitTask<WallCount>
 {
-    public Task<object?> ExecuteAsync(IRevitContext revitContext, CancellationToken cancellationToken) =>
-        revitContext.RunInRevitAsync<object?>(app =>
+    protected override Task<WallCount> ExecuteAsync(IRevitContext revitContext, CancellationToken cancellationToken) =>
+        revitContext.RunInRevitAsync(app =>
         {
             var document = app.ActiveUIDocument.Document;
             return new WallCount { Count = new FilteredElementCollector(document).OfClass(typeof(Wall)).GetElementCount() };

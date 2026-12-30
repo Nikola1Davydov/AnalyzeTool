@@ -367,7 +367,7 @@ public sealed partial class ExtensionManager
             var text = File.ReadAllText(file);
             var declared = System.Text.RegularExpressions.Regex.Matches(text, @"\bclass\s+(\w+)").Select(match => match.Groups[1].Value).ToList();
             var mine = declared.Any(classes.Contains);
-            var helper = !text.Contains("IRevitTask", StringComparison.Ordinal);
+            var helper = !text.Contains("RevitTask", StringComparison.Ordinal);
             if (!mine && !helper)
             {
                 continue;

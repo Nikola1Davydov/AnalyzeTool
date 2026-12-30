@@ -1,0 +1,7 @@
+#nullable enable
+AnalyseTool.Sdk.RevitTask<TRequest, TResult>
+AnalyseTool.Sdk.RevitTask<TRequest, TResult>.RevitTask() -> void
+AnalyseTool.Sdk.RevitTask<TResult>
+AnalyseTool.Sdk.RevitTask<TResult>.RevitTask() -> void
+abstract AnalyseTool.Sdk.RevitTask<TRequest, TResult>.ExecuteAsync(TRequest! request, AnalyseTool.Sdk.IRevitContext! revitContext, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<TResult>!
+abstract AnalyseTool.Sdk.RevitTask<TResult>.ExecuteAsync(AnalyseTool.Sdk.IRevitContext! revitContext, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<TResult>!

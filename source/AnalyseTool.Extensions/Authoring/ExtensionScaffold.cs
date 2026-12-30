@@ -471,13 +471,12 @@ public static partial class ExtensionScaffold
                 using Autodesk.Revit.DB;
 
                 /// <summary>Called by index.html: counts the elements of a category in the active document.</summary>
-                [RevitCommand(Description = "{{literal}}", ReadOnly = true, InputType = typeof({{className}}Input), OutputType = typeof({{className}}Result))]
-                public sealed class {{className}} : IRevitTask
+                [RevitCommand(Description = "{{literal}}", ReadOnly = true)]
+                public sealed class {{className}} : RevitTask<{{className}}Input, {{className}}Result>
                 {
-                    public Task<object?> ExecuteAsync(IRevitContext revitContext, CancellationToken cancellationToken)
+                    protected override Task<{{className}}Result> ExecuteAsync({{className}}Input input, IRevitContext revitContext, CancellationToken cancellationToken)
                     {
-                        var input = revitContext.Payload.As<{{className}}Input>() ?? new {{className}}Input();
-                        return revitContext.RunInRevitAsync<object?>(app =>
+                        return revitContext.RunInRevitAsync(app =>
                         {
                             var document = app.ActiveUIDocument?.Document;
                             if (document is null)
@@ -516,13 +515,13 @@ public static partial class ExtensionScaffold
                 ///     The command of the button «{{id}}». Edit and save: AnalyseTool compiles it again and the button runs the new code.
                 ///     The text you return is shown after the click. AGENTS.md next to src\ says where the whole contract is.
                 /// </summary>
-                [RevitCommand(Description = "{{literal}}", ReadOnly = true, OutputType = typeof(string))]
-                public sealed class {{className}} : IRevitTask
+                [RevitCommand(Description = "{{literal}}", ReadOnly = true)]
+                public sealed class {{className}} : RevitTask<string>
                 {
-                    public Task<object?> ExecuteAsync(IRevitContext revitContext, CancellationToken cancellationToken)
+                    protected override Task<string> ExecuteAsync(IRevitContext revitContext, CancellationToken cancellationToken)
                     {
                         // The Revit API only inside RunInRevitAsync: it runs on the Revit thread, transactions allowed
-                        return revitContext.RunInRevitAsync<object?>(app =>
+                        return revitContext.RunInRevitAsync(app =>
                         {
                             var document = app.ActiveUIDocument?.Document;
                             if (document is null)

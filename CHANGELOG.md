@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- 🧩 **Typed commands (Sdk 1.4)**: a command derives from `RevitTask<TRequest, TResult>` and gets its input ready to use; the schemas for AI clients come from the two types. New buttons start this way, existing commands keep working.
+- 🩹 **The result schema of your commands says what really comes back**: it promised camelCase names and enum texts while the answer has the C# names and numbers, so a strict AI client could reject the answer.
 - 🏢 **Rules for an organization**: IT sets them once by group policy or Intune, with the template `Policies\AnalyseTool.admx` next to the add-in — whether AI clients may connect and run any C#, whether users may have buttons of their own, whether and from whom buttons come from GitHub, and whether AnalyseTool looks for new versions. A locked setting says «Managed by your organization». Without rules everything stays as it was.
 - 📁 **Buttons of the organization**: folders IT names, usually on a network share, whose buttons every user gets. They only run; AnalyseTool never writes there.
 

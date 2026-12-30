@@ -13,7 +13,7 @@ The rules of the template apply: read [AGENTS.md](AGENTS.md) and [ARCHITECTURE.m
 
 | Project | References | Role |
 | --- | --- | --- |
-| `source/AnalyseTool.Sdk` | nothing (Newtonsoft, Revit API compile-only) | THE public contract of extensions: `IRevitTask`, `IRevitContext`, `RevitPayload`, `[RevitCommand]`, `IProgressAware`. SemVer'd, packed to NuGet; major = compatibility key. Unchanged from 1.x. |
+| `source/AnalyseTool.Sdk` | nothing (Newtonsoft, Revit API compile-only) | THE public contract of extensions: `IRevitTask`, typed `RevitTask<TRequest, TResult>`, `IRevitContext`, `RevitPayload`, `[RevitCommand]`, `IProgressAware`. SemVer'd, packed to NuGet; major = compatibility key. Additive since 1.x. Every public line is in `PublicAPI.*.txt`. |
 | `source/AnalyseTool.Hosting` | — | Template module: command pipeline (`ICommandExecutor`, middleware), `CommandRegistry` (scanned commands + run-time groups: `SetGroup`/`RemoveGroup`), `IRevitDispatcher`, lifetime, settings, notifier. Headless. |
 | `source/AnalyseTool.Hosting.Mcp` | Hosting | MCP over HTTP inside Revit. Tools = `[McpTool]` commands + run-time commands with `CommandAnnotations.ExposeToMcp`; sends `tools/list_changed`. Headless. |
 | `source/AnalyseTool.Hosting.WebView` | Hosting | WebView2 windows, dock pane, transport; `ExternalPage` for extension pages (own virtual host, init script). |
@@ -24,6 +24,7 @@ The rules of the template apply: read [AGENTS.md](AGENTS.md) and [ARCHITECTURE.m
 
 Hard rules (beyond AGENTS.md):
 - An extension command is an `IRevitTask` of the Sdk; never make extensions reference `AnalyseTool.Extensions` or the add-in. If they need more, that is an Sdk contract decision (minor = additive).
+- A change of the Sdk needs its line in `PublicAPI.Unshipped.txt` (RS0016/RS0017 break the build) and a new version in its csproj; after the release that puts it on NuGet the lines move to `PublicAPI.Shipped.txt`. A line that leaves `Shipped` is a new major.
 - New buttons live in tab folders (`<Tab>.tab\<Panel>.panel\<Button>.pushbutton\`, `bundle.json` per level, see `ButtonFolder`): a button folder is an extension of its own, id `<tab>.<button>`. The extension folder format of 1.x stays readable (`plugin.json` schema 1/2, `src\*.cs`, `<year>\*.dll`, legacy `<root>\<year>\<id>`). Write manifests with `ExtensionManifest.Update` so unknown fields survive.
 - Git is hidden behind `IExtensionHistory`: the UI and MCP say version / save / restore / pin, never commit or branch. Nothing is lost: restore first saves unsaved work. Pins live in `extensions-state.json`, never in the folder.
 - Buttons from GitHub (`Sharing/GitHubSources`, zone `GitHub`) only run: no write, save, restore, pin or remove of one of them; a repository is replaced or removed as a whole. Its commands are never `[McpTool]`: trusting an author is the user's decision, and what is installed is the commit of the preview.
