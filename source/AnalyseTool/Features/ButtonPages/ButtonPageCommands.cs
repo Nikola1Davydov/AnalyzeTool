@@ -69,7 +69,8 @@ public static class ButtonPageAccess
 }
 
 /// <summary>Input of <see cref="OpenButtonPage" />.</summary>
-public sealed record OpenButtonPageRequest([property: Description("The button: <extension>/<name>, e.g. \"sheets.renumber/Renumber\".")] string Key);
+public sealed record OpenButtonPageRequest([property: Description("The button: <extension>/<name>, e.g. \"sheets.renumber/Renumber\".")] string Key,
+    [property: Description("Show the user what you do: a pointer goes to the element and the text comes letter by letter. On by default; off is about a second faster per action.")] bool Animate = true);
 
 /// <summary>Opens the page of a button of the user for an AI client.</summary>
 [McpTool(Destructive = true, Title = "Open the page of a button")]
@@ -88,7 +89,7 @@ public sealed class OpenButtonPage(AiPageSwitch pages, ButtonCatalog catalog, Co
         pages.Require();
         var entry = ButtonPageAccess.Find(catalog, request.Key);
         return automation.OpenAsync(ExtensionPages.For(entry.Source.Extension, entry.Button), ButtonUsageStore.Normalize(entry.Button.Name),
-            command => ButtonPageAccess.Allows(registry, command), context.CancellationToken);
+            command => ButtonPageAccess.Allows(registry, command), request.Animate, context.CancellationToken);
     }
 }
 

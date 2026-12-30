@@ -37,24 +37,27 @@ internal sealed class PageDriver
 
     private readonly CoreWebView2 _core;
     private readonly Func<bool> _busy;
+    private readonly bool _animate;
     private readonly List<string> _notes = [];
     private bool _loading;
     private bool _acceptDialogs;
     private bool _typed;
     private int _next = 1;
 
-    private PageDriver(CoreWebView2 core, Func<bool> busy)
+    private PageDriver(CoreWebView2 core, Func<bool> busy, bool animate)
     {
         _core = core;
         _busy = busy;
+        _animate = animate;
     }
 
     /// <summary>Prepares a WebView, before it navigates.</summary>
     /// <param name="core">The WebView.</param>
     /// <param name="busy">Whether a command of the page still runs.</param>
-    public static async Task<PageDriver> AttachAsync(CoreWebView2 core, Func<bool> busy)
+    /// <param name="animate">Show the user what happens: a pointer goes to the element, the text comes letter by letter.</param>
+    public static async Task<PageDriver> AttachAsync(CoreWebView2 core, Func<bool> busy, bool animate)
     {
-        var driver = new PageDriver(core, busy) { _loading = true };
+        var driver = new PageDriver(core, busy, animate) { _loading = true };
 
         // A dialog of the page would wait for the user, and every call with it: answer it and say so
         core.Settings.AreDefaultScriptDialogsEnabled = false;
@@ -102,10 +105,11 @@ internal sealed class PageDriver
             {
                 PageActionKind.Click => ClickAsync(Element(action), cancellationToken),
                 PageActionKind.Type => TypeAsync(Element(action), action.Text ?? "", cancellationToken),
-                PageActionKind.Choose => RunAsync<ScriptResult>($"choose({Element(action)}, {JsonSerializer.Serialize(action.Text ?? "")})", cancellationToken),
+                PageActionKind.Choose => ChooseAsync(Element(action), action.Text ?? "", cancellationToken),
                 PageActionKind.Press => PressAsync(action, cancellationToken),
                 _ => throw new CommandException(CommandErrorCodes.BadRequest, $"Unknown action {action.Kind}.")
             });
+            await ShowAsync("rest()", cancellationToken);
             return await ReadAsync(cancellationToken);
         }
         finally
@@ -118,6 +122,8 @@ internal sealed class PageDriver
     public async Task<byte[]> CaptureAsync(CancellationToken cancellationToken)
     {
         await SettleAsync(cancellationToken);
+        // The page as it is, without the pointer
+        await ShowAsync("clear()", cancellationToken);
         using var stream = new MemoryStream();
         await _core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, stream).WaitAsync(CallTimeout, cancellationToken);
         return stream.ToArray();
@@ -132,9 +138,52 @@ internal sealed class PageDriver
     private async Task ClickAsync(int element, CancellationToken cancellationToken)
     {
         var point = await RunAsync<ScriptResult>($"locate({element})", cancellationToken);
+        if (_animate)
+        {
+            await AimAsync(element, cancellationToken);
+            // The page may have moved it meanwhile
+            point = await RunAsync<ScriptResult>($"locate({element})", cancellationToken);
+            await ShowAsync("wave()", cancellationToken);
+        }
+
         await MouseAsync("mouseMoved", point, "none", 0, cancellationToken);
         await MouseAsync("mousePressed", point, "left", 1, cancellationToken);
         await MouseAsync("mouseReleased", point, "left", 1, cancellationToken);
+    }
+
+    private async Task ChooseAsync(int element, string option, CancellationToken cancellationToken)
+    {
+        await AimAsync(element, cancellationToken);
+        await ShowAsync("wave()", cancellationToken);
+        await RunAsync<ScriptResult>($"choose({element}, {JsonSerializer.Serialize(option)})", cancellationToken);
+    }
+
+    /// <summary>Brings the pointer to an element and waits until it is there.</summary>
+    private async Task AimAsync(int element, CancellationToken cancellationToken)
+    {
+        if (await ShowAsync($"aim({element})", cancellationToken) is { Ms: > 0 } moving)
+        {
+            await Task.Delay(moving.Ms, cancellationToken);
+        }
+    }
+
+    /// <summary>Draws something for the user who watches; nothing when that is off.</summary>
+    private async Task<ScriptResult?> ShowAsync(string call, CancellationToken cancellationToken)
+    {
+        if (!_animate)
+        {
+            return null;
+        }
+
+        try
+        {
+            return await RunAsync<ScriptResult>(call, cancellationToken);
+        }
+        catch (CommandException)
+        {
+            // Only decoration: a page that cannot show it, or is loading, still does its work
+            return null;
+        }
     }
 
     private Task MouseAsync(string type, ScriptResult point, string button, int clicks, CancellationToken cancellationToken)
@@ -144,6 +193,7 @@ internal sealed class PageDriver
 
     private async Task TypeAsync(int element, string text, CancellationToken cancellationToken)
     {
+        await AimAsync(element, cancellationToken);
         var focused = await RunAsync<ScriptResult>($"focus({element}, true, {JsonSerializer.Serialize(text)})", cancellationToken);
         if (focused.Done)
         {
@@ -157,7 +207,25 @@ internal sealed class PageDriver
         }
         else
         {
-            await ProtocolAsync("Input.insertText", new { text }, cancellationToken);
+            foreach (var part in _animate ? Parts(text) : [text])
+            {
+                await ProtocolAsync("Input.insertText", new { text = part }, cancellationToken);
+                if (_animate)
+                {
+                    await Task.Delay(35, cancellationToken);
+                }
+            }
+        }
+    }
+
+    /// <summary>Letter by letter; a long text in 40 parts, so that it takes no longer. Never through the middle of a character.</summary>
+    internal static IEnumerable<string> Parts(string text)
+    {
+        var letters = System.Globalization.StringInfo.ParseCombiningCharacters(text);
+        var size = (letters.Length + 39) / 40;
+        for (var index = 0; index < letters.Length; index += size)
+        {
+            yield return text[letters[index]..(index + size < letters.Length ? letters[index + size] : text.Length)];
         }
     }
 
@@ -170,6 +238,7 @@ internal sealed class PageDriver
 
         if (action.Element is { } element)
         {
+            await AimAsync(element, cancellationToken);
             await RunAsync<ScriptResult>($"focus({element}, false)", cancellationToken);
         }
 
@@ -274,6 +343,8 @@ internal sealed class PageDriver
         public double Y { get; init; }
 
         public bool Done { get; init; }
+
+        public int Ms { get; init; }
     }
 
     private sealed record ReadResult : ScriptResult

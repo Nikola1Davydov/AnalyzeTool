@@ -1308,6 +1308,8 @@ export interface MoveExtensionButtonRequest {
 export interface OpenButtonPageRequest {
   /** The button: <extension>/<name>, e.g. "sheets.renumber/Renumber". */
   key: string;
+  /** Show the user what you do: a pointer goes to the element and the text comes letter by letter. On by default; off is about a second faster per action. */
+  animate?: boolean;
 }
 
 /** Input of `OpenPath`. */

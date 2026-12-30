@@ -199,7 +199,67 @@ internal static class PageScript
             return {};
           }
 
-          window.__atPage = { read: read, locate: locate, focus: focus, choose: choose };
+          // The pointer of the AI client, for the user who watches: a layer over the page that no click hits and read never sees
+          var layer, parts, at = { x: innerWidth / 2, y: innerHeight + 40 }, resting;
+          function draw() {
+            if (!layer) {
+              layer = document.createElement('div');
+              layer.setAttribute('popover', 'manual');
+              layer.setAttribute('aria-hidden', 'true');
+              layer.style.cssText = 'all:initial;position:fixed;inset:0;width:100vw;height:100vh;margin:0;border:0;padding:0;background:none;overflow:hidden;pointer-events:none;z-index:2147483647';
+              var root = layer.attachShadow({ mode: 'closed' });
+              root.innerHTML = '<style>'
+                + '.glow{position:absolute;inset:0;opacity:0;transition:opacity .35s;box-shadow:inset 0 0 0 2px #7c5cff,inset 0 0 38px 4px rgba(76,141,255,.55);animation:breathe 2.2s ease-in-out infinite}'
+                + '@keyframes breathe{50%{box-shadow:inset 0 0 0 2px #4c8dff,inset 0 0 60px 10px rgba(124,92,255,.6)}}'
+                + '.ring{position:absolute;opacity:0;border-radius:9px;box-shadow:0 0 0 2px #7c5cff,0 0 20px 4px rgba(124,92,255,.5);transition:opacity .25s}'
+                + '.wave{position:absolute;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;border:3px solid #7c5cff;background:rgba(124,92,255,.25);box-sizing:border-box;opacity:0}'
+                + '.pointer{position:absolute;left:0;top:0;filter:drop-shadow(0 3px 6px rgba(0,0,0,.4))}'
+                + '.tag{position:absolute;left:19px;top:21px;padding:2px 9px 3px;border-radius:11px;background:linear-gradient(90deg,#7c5cff,#4c8dff);color:#fff;font:600 12px "Segoe UI",sans-serif}'
+                + '</style><div class="glow"></div><div class="ring"></div><div class="wave"></div>'
+                + '<div class="pointer"><svg width="26" height="28" viewBox="0 0 26 28"><path d="M3 2l19 11-8.3 1.9L9.4 23z" fill="#7c5cff" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg><span class="tag">AI</span></div>';
+              parts = { glow: root.querySelector('.glow'), ring: root.querySelector('.ring'), wave: root.querySelector('.wave'), pointer: root.querySelector('.pointer') };
+              parts.pointer.style.transform = place(at);
+            }
+            if (!layer.isConnected) document.documentElement.append(layer);
+            // The top layer, above a dialog the page opened since: hidden and shown again it comes last
+            if (layer.showPopover) { if (layer.matches(':popover-open')) layer.hidePopover(); layer.showPopover(); }
+          }
+          function place(p) { return 'translate(' + (p.x - 3) + 'px,' + (p.y - 2) + 'px)'; }
+
+          // Moves the pointer to an element; how long that takes, for the caller to wait
+          function aim(n) {
+            var el = get(n);
+            if (!el) return { ms: 0 };
+            if ((el.type === 'checkbox' || el.type === 'radio') && el.labels && el.labels.length && on(el).x === undefined) el = el.labels[0];
+            el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
+            var r = el.getBoundingClientRect(), to = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+            var ms = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : Math.round(Math.min(850, 300 + Math.hypot(to.x - at.x, to.y - at.y) * .7));
+            draw();
+            clearTimeout(resting);
+            parts.glow.style.opacity = 1;
+            parts.ring.style.cssText = 'left:' + (r.left - 4) + 'px;top:' + (r.top - 4) + 'px;width:' + (r.width + 8) + 'px;height:' + (r.height + 8) + 'px;opacity:1';
+            parts.pointer.animate([{ transform: place(at) }, { transform: place(to) }], { duration: ms, easing: 'cubic-bezier(.35,.05,.15,1)' });
+            parts.pointer.style.transform = place(to);
+            at = to;
+            return { ms: ms };
+          }
+          function wave() {
+            draw();
+            parts.wave.style.left = at.x + 'px';
+            parts.wave.style.top = at.y + 'px';
+            parts.wave.animate([{ transform: 'scale(.2)', opacity: 1 }, { transform: 'scale(1.5)', opacity: 0 }], { duration: 550, easing: 'ease-out' });
+            return {};
+          }
+          function rest() {
+            if (!parts) return {};
+            clearTimeout(resting);
+            parts.ring.style.opacity = 0;
+            resting = setTimeout(function () { parts.glow.style.opacity = 0; }, 1500);
+            return {};
+          }
+          function clear() { if (layer) layer.remove(); return {}; }
+
+          window.__atPage = { read: read, locate: locate, focus: focus, choose: choose, aim: aim, wave: wave, rest: rest, clear: clear };
         })
         """;
 }

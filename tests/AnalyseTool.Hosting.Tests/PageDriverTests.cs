@@ -113,6 +113,35 @@ public sealed class PageDriverTests
     }
 
     [Test]
+    public async Task Act_WithThePointerShown_DoesTheSame_AndThePointerIsNoPartOfThePage()
+    {
+        await RunAsync(async (driver, _) =>
+        {
+            var page = await driver.ReadAsync(CancellationToken.None);
+            await driver.ActAsync(new PageAction(PageActionKind.Type, Number(page, "Prefix"), "B-ä"), CancellationToken.None);
+            await driver.ActAsync(new PageAction(PageActionKind.Choose, Number(page, "Level"), "OG1"), CancellationToken.None);
+            await driver.ActAsync(new PageAction(PageActionKind.Click, Number(page, "All rooms")), CancellationToken.None);
+            var after = await driver.ActAsync(new PageAction(PageActionKind.Click, Number(page, "Run")), CancellationToken.None);
+
+            // Three letters, three inputs; the click goes through the layer of the pointer
+            await Assert.That(after.Content).Contains("true B-ä 3 OG1 true 42");
+            await Assert.That(after.Content.Split('\n')).DoesNotContain("AI");
+            await Refused(driver, new PageAction(PageActionKind.Click, 999), "no element 999");
+        }, animate: true);
+    }
+
+    [Test]
+    public async Task Parts_OfAText_AreAtMostForty_AndKeepEveryCharacterWhole()
+    {
+        var emoji = "👩‍🔧ä1";
+        var text = string.Concat(Enumerable.Repeat("Raum ä👍", 50));
+
+        await Assert.That(PageDriver.Parts(emoji)).IsEquivalentTo(["👩‍🔧", "ä", "1"]);
+        await Assert.That(PageDriver.Parts(text).Count()).IsLessThanOrEqualTo(40);
+        await Assert.That(string.Concat(PageDriver.Parts(text))).IsEqualTo(text);
+    }
+
+    [Test]
     public async Task Act_ACommandNotOpenToAiClients_NeverRuns()
     {
         await RunAsync(async (driver, commands) =>
@@ -185,7 +214,7 @@ public sealed class PageDriverTests
     }
 
     /// <summary>Opens the page in a WebView2 on a thread of its own and runs the test there.</summary>
-    private static async Task RunAsync(Func<PageDriver, IReadOnlyCollection<string>, Task> test)
+    private static async Task RunAsync(Func<PageDriver, IReadOnlyCollection<string>, Task> test, bool animate = false)
     {
         Skip.When(WebViewEnvironmentProvider.GetRuntimeVersion() is null, "The WebView2 runtime is not installed.");
         var folder = Directory.CreateTempSubdirectory("AnalyseTool-page-").FullName;
@@ -215,7 +244,7 @@ public sealed class PageDriverTests
                         AllowsCommand = command => command.StartsWith("rooms.", StringComparison.Ordinal)
                     };
                     transport.Attach();
-                    var driver = await PageDriver.AttachAsync(core, () => transport.IsBusy);
+                    var driver = await PageDriver.AttachAsync(core, () => transport.IsBusy, animate);
                     core.Navigate("https://page.test.local/index.html");
                     await test(driver, executor.Commands);
                     done.SetResult();

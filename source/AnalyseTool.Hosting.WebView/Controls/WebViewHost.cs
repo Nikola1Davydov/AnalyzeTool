@@ -76,6 +76,9 @@ public sealed partial class WebViewHost : ContentControl, IDisposable
     /// </summary>
     internal Func<string, bool>? AutomationCommands { get; init; }
 
+    /// <summary>Gets whether the user sees a pointer do what the AI client does.</summary>
+    internal bool AutomationAnimated { get; init; }
+
     /// <summary>Gets what operates the page, once it navigates; only with <see cref="AutomationCommands" />.</summary>
     internal Task<PageDriver> Driver => _driver.Task;
 
@@ -138,7 +141,7 @@ public sealed partial class WebViewHost : ContentControl, IDisposable
             };
             _transport.Attach();
             _webView = webView;
-            var driver = AutomationCommands is null ? null : await PageDriver.AttachAsync(webView.CoreWebView2, () => _transport?.IsBusy ?? false);
+            var driver = AutomationCommands is null ? null : await PageDriver.AttachAsync(webView.CoreWebView2, () => _transport?.IsBusy ?? false, AutomationAnimated);
 
             if (_page is not null)
             {

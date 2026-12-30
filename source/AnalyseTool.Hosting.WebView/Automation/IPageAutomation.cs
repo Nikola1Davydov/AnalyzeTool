@@ -73,7 +73,12 @@ public static class PageErrorCodes
 public interface IPageAutomation
 {
     /// <summary>Opens a page in the window, in place of the one there; the same page again is loaded anew.</summary>
-    Task<PageSnapshot> OpenAsync(ExternalPage page, string title, Func<string, bool> allowsCommand, CancellationToken cancellationToken);
+    /// <param name="page">The page.</param>
+    /// <param name="title">The title of the window.</param>
+    /// <param name="allowsCommand">The commands the page may call.</param>
+    /// <param name="animate">Show the user what the client does: a pointer, clicks, text letter by letter.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    Task<PageSnapshot> OpenAsync(ExternalPage page, string title, Func<string, bool> allowsCommand, bool animate, CancellationToken cancellationToken);
 
     /// <summary>Reads the open page.</summary>
     Task<PageSnapshot> ReadAsync(CancellationToken cancellationToken);
@@ -94,17 +99,26 @@ internal sealed class PageAutomation(WebViewServices services, UIControlledAppli
     private readonly SemaphoreSlim _one = new(1, 1);
     private WebViewWindow? _window;
 
-    public Task<PageSnapshot> OpenAsync(ExternalPage page, string title, Func<string, bool> allowsCommand, CancellationToken cancellationToken)
+    public Task<PageSnapshot> OpenAsync(ExternalPage page, string title, Func<string, bool> allowsCommand, bool animate, CancellationToken cancellationToken)
     {
         return OnUiAsync(async () =>
         {
+            // Opened again it stays where the user moved it
+            var place = _window is { WindowState: WindowState.Normal } open ? (open.Left, open.Top) : ((double Left, double Top)?)null;
             _window?.Close();
-            var host = new WebViewHost(services, page) { AutomationCommands = allowsCommand };
+            var host = new WebViewHost(services, page) { AutomationCommands = allowsCommand, AutomationAnimated = animate };
             var window = new WebViewWindow(host, new WebViewWindowOptions { Title = $"{title} · AI client", Width = 900, Height = 730 }, title, application.MainWindowHandle)
             {
                 // The user keeps working in Revit
                 ShowActivated = false
             };
+            if (place is { } point)
+            {
+                window.WindowStartupLocation = WindowStartupLocation.Manual;
+                window.Left = point.Left;
+                window.Top = point.Top;
+            }
+
             window.Closed += (_, _) =>
             {
                 if (ReferenceEquals(_window, window))
