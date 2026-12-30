@@ -18,7 +18,8 @@ Read section **11. Model tests** of the guide (`GetAuthoringGuide`) before writi
 1. **Learn the model first**: `GetModelOverview` (language, units, categories by `builtInCategory`, counts), then
    `GetCategoryParameters { builtInCategory }` for the parameters a rule will read. Test what exists — a rule on an
    empty category proves nothing.
-2. **New project**: `CreateModelTestSuite { name }` → a folder `<id>.tests` with an example suite. **One more suite in a
+2. **New project**: `CreateModelTestSuite { name }` → a folder `<id>.tests` with an example suite. The usual health checks
+   (warnings, imports, rooms, unused types, views, sheets): add `template: "DocumentHealth"`, do not write them anew. **One more suite in a
    project**: `CreateModelTestSuite { name, extension: "<folder id>" }`. Existing ones: `GetModelTests`.
 3. Write the suite with `WriteExtensionFile { id, path: "src/<Class>.cs", content }`; the result carries compiler
    errors with file and line — fix until there are none.

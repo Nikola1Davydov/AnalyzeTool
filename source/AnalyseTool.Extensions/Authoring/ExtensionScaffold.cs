@@ -21,6 +21,16 @@ public enum ExtensionTemplate
     Page
 }
 
+/// <summary>What a new suite of model tests starts with.</summary>
+public enum ModelTestTemplate
+{
+    /// <summary>Three tests that show the three kinds.</summary>
+    Examples,
+
+    /// <summary>The usual checks of the health of a model: warnings, CAD imports, unused types, views, rooms.</summary>
+    DocumentHealth
+}
+
 /// <summary>Creates the files of a new extension: C# sources the host compiles, no project and no DLL.</summary>
 public static partial class ExtensionScaffold
 {
@@ -91,11 +101,20 @@ public static partial class ExtensionScaffold
 
                                         """;
 
-    /// <summary>The C# of a new suite of model tests: three tests that show the three kinds, ready to change.</summary>
-    public static string TestSuite(string name)
+    /// <summary>The C# of a new suite of model tests, ready to change.</summary>
+    public static string TestSuite(string name, ModelTestTemplate template = ModelTestTemplate.Examples)
     {
         var className = ToClassName(name);
         var title = name.Replace("\"", "\\\"", StringComparison.Ordinal);
+        if (template == ModelTestTemplate.DocumentHealth)
+        {
+            using var stream = typeof(ExtensionScaffold).Assembly.GetManifestResourceStream("AnalyseTool.Extensions.DocumentHealth.cs")!;
+            using var reader = new StreamReader(stream);
+            return reader.ReadToEnd()
+                .Replace("class DocumentHealth :", $"class {className} :", StringComparison.Ordinal)
+                .Replace("s.Name(\"Document health\")", $"s.Name(\"{title}\")", StringComparison.Ordinal);
+        }
+
         return $$"""
                  using AnalyseTool.Sdk.Testing;
                  using Autodesk.Revit.DB;

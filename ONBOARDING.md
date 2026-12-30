@@ -586,6 +586,9 @@ makes one) — suites anywhere else do not load. Implement `AnalyseTool.Sdk.Test
 public class with a parameterless constructor: AnalyseTool finds every such class when the folder loads,
 calls `Define` once, and runs the declared tests from the Tests tab of the pane or over MCP.
 
+«Document health» on the Tests tab makes a folder with 17 ready checks — warnings, CAD imports, in-place families,
+rooms, unused and duplicate types, views, sheets, links, file size. It is yours: change the limits, remove a check.
+
 ```csharp
 using AnalyseTool.Sdk.Testing;
 using Autodesk.Revit.DB;

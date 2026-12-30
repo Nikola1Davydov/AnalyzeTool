@@ -901,7 +901,8 @@ Realistic display style does not show the highlight: Shaded, Consistent Colors o
   first. The status stays `failed` for all three: read `severity` from `GetModelTests` when you report a run.
 - **Keep `Define` cheap**: it runs at every load and has no model. Collect in the lambdas.
 
-Over MCP: `CreateModelTestSuite { name }` (a folder `<id>.tests` with an example suite), `GetModelTests`, `RunModelTests { suite?,
+Over MCP: `CreateModelTestSuite { name, template? }` (a folder `<id>.tests` with an example suite; `template: "DocumentHealth"` gives
+the usual checks of a model — warnings, imports, rooms, unused types, views, sheets, links — to change), `GetModelTests`, `RunModelTests { suite?,
 tests?, trait?, elementIds?, includeSlow? }`, `GetModelTestResults`, `FixModelTestCases { testId, keys? }`,
 `AcceptModelTestFailures { testId, keys?, remove? }`. A good loop: write the test, run it, read what failed, refine
 the rule or offer the repair — then save a version.

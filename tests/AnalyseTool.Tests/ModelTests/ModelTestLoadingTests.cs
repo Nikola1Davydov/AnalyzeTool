@@ -31,6 +31,27 @@ public sealed class ModelTestLoadingTests
     }
 
     [Test]
+    public async Task CreateTestSuite_DocumentHealth_CompilesAndDeclaresItsChecks()
+    {
+        using var environment = new ExtensionTestEnvironment();
+
+        var state = await environment.Manager.CreateTestSuiteAsync("Model check", null, null, null, CancellationToken.None, ModelTestTemplate.DocumentHealth);
+
+        // First, with their text: without them there is no suite to look at
+        await Assert.That(string.Join("\n", state.Diagnostics.Where(item => item.Severity == "error").Select(item => $"{item.Line}: {item.Code} {item.Message}").Concat(state.Errors))).IsEqualTo("");
+        var suite = environment.Tests.GetSuites().Single();
+        using (Assert.Multiple())
+        {
+            await Assert.That(suite.Id).IsEqualTo("model-check.ModelCheck");
+            await Assert.That(suite.Name).IsEqualTo("Model check");
+            await Assert.That(suite.Tests.Select(test => test.Id.Split('/')[1])).IsEquivalentTo([
+                "warnings", "file-size", "links-loaded", "cad-imports", "in-place-families", "rooms-placed", "rooms-enclosed", "marks", "tags-in-view",
+                "unused-types", "duplicate-types", "copied-names", "single-groups", "views-on-sheets", "views-have-template", "unused-templates", "empty-sheets"
+            ]);
+        }
+    }
+
+    [Test]
     public async Task SavedSuite_ReloadsItsTests_AndADefineThatThrowsIsAnError()
     {
         using var environment = new ExtensionTestEnvironment();

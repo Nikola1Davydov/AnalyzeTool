@@ -41,6 +41,13 @@ internal static class RevitStubs
                                public class Element {}
                                public class SpatialElement : Element {}
                                public class ElementType : Element {}
+                               public class ElementId {}
+                               public class RevitLinkType : ElementType {}
+                               public class GroupType : ElementType {}
+                               public class ImportInstance : Element {}
+                               public class Family : Element {}
+                               public class View : Element {}
+                               public class ViewSheet : View {}
                                public class XYZ {}
                                public class Outline {}
                                public class Parameter {}

@@ -7,6 +7,7 @@ import type { CommandName, ModelTestCase, ModelTestInfo, ModelTestResult } from 
 export type {
   AcceptModelTestFailuresRequest,
   CreateModelTestSuiteRequest,
+  ModelTestTemplate,
   FixModelTestCasesRequest,
   ModelTestBaselineResult,
   ModelTestCase,
