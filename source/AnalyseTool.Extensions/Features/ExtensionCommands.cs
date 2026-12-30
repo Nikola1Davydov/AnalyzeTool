@@ -17,7 +17,7 @@ namespace AnalyseTool.Extensions.Features;
 /// <param name="Version">The version the author gave it.</param>
 /// <param name="Publisher">The author.</param>
 /// <param name="Directory">The folder.</param>
-/// <param name="Zone"><c>Dev</c> — the user's own; <c>Managed</c> — an installed package.</param>
+/// <param name="Zone"><c>Dev</c> — the user's own; <c>Managed</c> — an installed package; <c>GitHub</c> — shared on GitHub, it only runs here.</param>
 /// <param name="Kind"><c>Source</c> — C# sources AnalyseTool compiles; <c>Dll</c> — a prebuilt DLL; <c>Page</c> — no commands.</param>
 /// <param name="Enabled">The user has not turned it off.</param>
 /// <param name="Compatible">This Revit can load its commands.</param>
@@ -56,7 +56,7 @@ public sealed record ExtensionSummary(
             "1.0.0",
             null,
             tab.Directory,
-            ExtensionZone.Dev,
+            tab.Zone,
             ExtensionKind.Source,
             manager.IsTabEnabled(tab.Id),
             true,

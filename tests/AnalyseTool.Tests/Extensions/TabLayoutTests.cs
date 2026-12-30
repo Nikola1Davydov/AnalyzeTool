@@ -17,6 +17,34 @@ namespace AnalyseTool.Tests.Extensions;
 public sealed class TabLayoutTests
 {
     [Test]
+    public async Task ACommandTheButtonDoesNotHave_IsABuiltInOne()
+    {
+        using var environment = new ExtensionTestEnvironment();
+        var panel = Path.Combine(environment.Paths.DevRoot, "Sheets.tab", "Numbering.panel");
+        var plain = Path.Combine(panel, "Statistics.pushbutton");
+        var own = Path.Combine(panel, "Renumber.pushbutton");
+        Directory.CreateDirectory(plain);
+        Directory.CreateDirectory(own);
+        File.WriteAllText(Path.Combine(plain, "bundle.json"), """{ "command": "OpenWindow", "args": { "route": "/statistics" } }""");
+        File.WriteAllText(Path.Combine(own, "bundle.json"), """{ "command": "Echo" }""");
+        File.WriteAllText(Path.Combine(own, "Echo.cs"), ExtensionTestEnvironment.EchoCommand());
+
+        // The shared C# of the tab is nothing to such a button: compiled alone it would be an assembly without commands
+        var shared = Path.Combine(environment.Paths.DevRoot, "Sheets.tab", "_shared");
+        Directory.CreateDirectory(shared);
+        File.WriteAllText(Path.Combine(shared, "Helper.cs"), "internal static class Helper { public static int Two => 2; }");
+
+        await environment.Host.ReloadAllAsync();
+
+        await Assert.That(environment.Host.GetState("sheets.statistics")!.Errors).IsEmpty();
+        await Assert.That(environment.Host.GetState("sheets.renumber")!.Errors).IsEmpty();
+        await Assert.That(Command("sheets.statistics")).IsEqualTo("OpenWindow");
+        await Assert.That(Command("sheets.renumber")).IsEqualTo("sheets.renumber.Echo");
+
+        string? Command(string id) => environment.Host.GetState(id)!.Descriptor.Manifest.Ui!.EffectiveButtons().Single().Command;
+    }
+
+    [Test]
     public async Task Create_MakesTabPanelAndButtonFolders_TheButtonCompilesWithItsOwnHistory()
     {
         using var environment = new ExtensionTestEnvironment();

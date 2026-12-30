@@ -64,7 +64,7 @@ public static class ExtensionPages
     /// <summary>
     ///     <c>AT.invoke</c> for a page shown in a frame of the dock pane: it asks the pane (<c>postMessage</c> to the parent),
     ///     which runs the command and answers. Runs in every frame of the pane's WebView, so it acts only on a page of an
-    ///     extension inside a frame.
+    ///     extension inside a frame. Progress and cancelling pass through, as in a window.
     /// </summary>
     public const string FrameBridgeScript = """
                                             (function () {
@@ -73,8 +73,10 @@ public static class ExtensionPages
                                               var seq = 0;
                                               window.addEventListener('message', function (e) {
                                                 var msg = e.data;
-                                                if (e.source !== window.parent || !msg || msg.type !== 'at-result' || !pending.has(msg.id)) return;
+                                                if (e.source !== window.parent || !msg || !pending.has(msg.id)) return;
                                                 var call = pending.get(msg.id);
+                                                if (msg.type === 'at-progress') { if (call.onProgress) call.onProgress(msg.value); return; }
+                                                if (msg.type !== 'at-result') return;
                                                 pending.delete(msg.id);
                                                 if (msg.error) {
                                                   var error = new Error(msg.error.message || msg.error.code);
@@ -87,10 +89,13 @@ public static class ExtensionPages
                                               window.AT = {
                                                 inRevit: true,
                                                 inPane: true,
-                                                invoke: function (command, payload) {
+                                                invoke: function (command, payload, options) {
                                                   return new Promise(function (resolve, reject) {
                                                     var id = 'at-' + Date.now() + '-' + (++seq);
-                                                    pending.set(id, { resolve: resolve, reject: reject });
+                                                    var signal = options && options.signal;
+                                                    if (signal && signal.aborted) { reject(new DOMException('Aborted', 'AbortError')); return; }
+                                                    pending.set(id, { resolve: resolve, reject: reject, onProgress: options && options.onProgress });
+                                                    if (signal) signal.addEventListener('abort', function () { window.parent.postMessage({ type: 'at-cancel', id: id }, '*'); }, { once: true });
                                                     window.parent.postMessage({ type: 'at-invoke', id: id, command: command, payload: payload == null ? null : payload }, '*');
                                                   });
                                                 }

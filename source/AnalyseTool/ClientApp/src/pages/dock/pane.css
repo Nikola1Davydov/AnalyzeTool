@@ -1989,6 +1989,21 @@
   cursor: pointer;
 }
 
+/* Model tests of the latest run: red — something must be fixed, orange — warnings only */
+.tile-badge.dot {
+  width: 12px;
+  height: 12px;
+  min-width: 0;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--orange);
+  box-shadow: 0 0 0 2px var(--tile-background);
+}
+
+.tile-badge.dot.failing {
+  background: var(--red);
+}
+
 .tile-badge.error[role="button"] {
   cursor: pointer;
 }
@@ -2130,6 +2145,29 @@
   border-radius: 50%;
   background: var(--orange);
   box-shadow: 0 0 0 2px var(--background);
+}
+.pane .github-list .update-button {
+  border: none;
+  border-radius: 10px;
+  padding: 5px 12px;
+  background: var(--orange);
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+}
+.update-text {
+  color: var(--orange);
+}
+.github-contents {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sheet-form .trust {
+  margin: 0;
 }
 .update-badge {
   margin-left: 8px;

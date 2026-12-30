@@ -2,6 +2,7 @@ import { motion } from "motion/react";
 import { useId, useRef, useState } from "react";
 import { bridge } from "revit-bridge";
 import { appCommands } from "../../api/app";
+import { useGitHubSources } from "./GitHubSources";
 import { useUpdate } from "./update";
 import type { PaneOverview } from "../../api/pane";
 import { messageOf, useActions } from "./Actions";
@@ -69,6 +70,7 @@ export function ProfileScreen(props: { overview: PaneOverview; onStats: () => vo
   const { overview, onStats, onPackages } = props;
   const { profile, update } = useProfile();
   const newVersion = useUpdate();
+  const updates = useGitHubSources().data?.filter((source) => source.updateAvailable).length ?? 0;
   const actions = useActions();
   const [importError, setImportError] = useState<string | null>(null);
   const file = useRef<HTMLInputElement | null>(null);
@@ -123,10 +125,13 @@ export function ProfileScreen(props: { overview: PaneOverview; onStats: () => vo
 
       <section className="link-section">
         <button className="row-link" onClick={onPackages}>
-          <span>📦 Packages</span>
+          <span>
+            📦 Packages and GitHub
+            {updates > 0 && <span className="update-badge">{updates === 1 ? "1 update" : `${updates} updates`}</span>}
+          </span>
           <span className="chevron-right">›</span>
         </button>
-        <p className="muted small">Extensions someone shared as a .zip: install, update, turn off, remove.</p>
+        <p className="muted small">Buttons others share: from a link to GitHub, with updates, or as a .zip.</p>
       </section>
 
       <section className="link-section">

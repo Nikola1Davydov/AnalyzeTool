@@ -9,6 +9,8 @@ import type {
   ExtensionRoots,
   ExtensionSummary,
   ExtensionVersion,
+  GitHubPreview,
+  GitHubSource,
   PackageInstallResult,
 } from "./api/extensions";
 import type {
@@ -121,6 +123,27 @@ paneFolders.splice(1, 0,
     buttons: [{ ...paneButton("sheets.renumber", "Renumber", g(0xe8ef), "sheets.renumber.Renumber"), panel: "Numbering", directory: "C:/Users/you/AppData/Local/AnalyseTool/extensions/Sheets.tab/Numbering.panel/Renumber.pushbutton" }] },
   { id: "rooms.tab", name: "Rooms", builtIn: false, enabled: true, canAddButtons: true, description: null, directory: "C:/Users/you/AppData/Local/AnalyseTool/extensions/Rooms.tab", tab: "Rooms", panel: "Rooms", panels: ["Rooms"], problems: [], buttons: [] },
 );
+
+// Buttons a colleague shares on GitHub: they only run here
+const githubFolder = (repository: string, tab: string, buttons: string[]): PaneFolder => {
+  const id = tab.toLowerCase();
+  const source = repository.replace("/", ".");
+  return {
+    id: `${source}:${id}.tab`, name: tab, builtIn: false, enabled: true, canAddButtons: false, description: null, repository,
+    directory: `C:/Users/you/AppData/Local/AnalyseTool/extensions-github/${source}/${tab}.tab`, tab, panel: "Tools", panels: ["Tools"], problems: [],
+    buttons: buttons.map((name) => ({ ...paneButton(`${id}.${name.toLowerCase().replace(/\W+/g, "-")}`, name, g(0xe74c), `${id}.${name}`), panel: "Tools" })),
+  };
+};
+paneFolders.push(githubFolder("acme/bim-buttons", "Sheets", ["Export PDF", "Revision table"]));
+let githubSources: GitHubSource[] = [
+  {
+    repository: "acme/bim-buttons", url: "https://github.com/acme/bim-buttons", branch: null, path: null,
+    directory: String.raw`C:\Users\you\AppData\Local\AnalyseTool\extensions-github\acme.bim-buttons`,
+    commit: "a".repeat(40), message: "First buttons", committedAt: new Date(Date.now() - 9 * 86400_000).toISOString(), installedAt: new Date(Date.now() - 8 * 86400_000).toISOString(),
+    updateAvailable: true, latestMessage: "Export PDF: paper size from the title block", checkedAt: new Date().toISOString(), checkError: null,
+    folders: [{ name: "Sheets", buttons: ["Export PDF", "Revision table"], tests: false }], notes: [],
+  },
+];
 
 // The user's folders of plugin.json (1.x) are sections of «Older buttons»
 {
@@ -253,6 +276,7 @@ let roots: ExtensionRoots = {
     { path: root, zone: "Dev", isDefault: true },
     { path: managedRoot, zone: "Managed", isDefault: true },
     { path: String.raw`\\server\bim\analysetool-buttons`, zone: "Dev", isDefault: false },
+    { path: String.raw`C:\Users\you\AppData\Local\AnalyseTool\extensions-github\acme.bim-buttons`, zone: "GitHub", isDefault: true },
   ],
   authoringRoot: root,
 };
@@ -644,6 +668,7 @@ const testSuites: ModelTestList = {
         { id: "bep-project-x.BepProjectX/swing-zone-is-free", name: "Swing zone is free", description: "Doors · code", kind: "Check", severity: "Warning", traits: ["Discipline=ARC"], slow: false, skip: null, file: "src\\BepProjectX.cs", line: 21, fix: null , categories: [], elementClass: null, parameter: null, typeParameter: false, value: null, checks: null, filtered: false },
         { id: "bep-project-x.BepProjectX/no-unplaced-rooms", name: "No unplaced rooms", description: "Whole model · code", kind: "Model", severity: "Error", traits: ["Discipline=ARC"], slow: false, skip: null, file: "src\\BepProjectX.cs", line: 28, fix: null , categories: [], elementClass: null, parameter: null, typeParameter: false, value: null, checks: null, filtered: false },
         { id: "bep-project-x.BepProjectX/ducts-do-not-hit-beams", name: "Ducts do not hit beams", description: "Duct Curves · code", kind: "Check", severity: "Error", traits: ["Discipline=MEP"], slow: true, skip: null, file: "src\\Clashes.cs", line: 9, fix: null , categories: [], elementClass: null, parameter: null, typeParameter: false, value: null, checks: null, filtered: false },
+        { id: "bep-project-x.BepProjectX/rooms-have-a-comment", name: "Rooms have a comment", description: "Room · Comments · not empty", kind: "Rule", severity: "Info", traits: ["Discipline=ARC"], slow: false, skip: null, file: "src\\BepProjectX.cs", line: 34, fix: null, categories: [], elementClass: "Room", parameter: { name: "Comments", api: "ALL_MODEL_INSTANCE_COMMENTS" }, typeParameter: false, value: null, checks: "not empty", filtered: false },
       ],
     },
     {
@@ -680,7 +705,7 @@ function testResult(testId: string, cases: ModelTestCase[], checked: number): Mo
 }
 
 function runTestsMock(request: RunModelTestsRequest): ModelTestRun {
-  const [doors, rooms, swing, unplaced, clashes] = testSuites.suites[0].tests;
+  const [doors, rooms, swing, unplaced, clashes, comments] = testSuites.suites[0].tests;
   const all: ModelTestResult[] = [
     testResult(doors.id, [
       ...Array.from({ length: 6 }, (_, index) => testCase(`door-${500 + index}||`, "failed", "«Fire Rating» is empty", 500 + index, `Doors · T30_Single 900 · ${500 + index}`, { value: null, valueState: "empty" })),
@@ -695,6 +720,7 @@ function runTestsMock(request: RunModelTestsRequest): ModelTestRun {
       testCase("door-420||", "inconclusive", "The geometry of the door could not be read", 420, "Doors · Imported DWG door · 420"),
     ], 210),
     testResult(unplaced.id, [], 1),
+    testResult(comments.id, [testCase("room-9||", "failed", "«Comments» is empty", 9, "Rooms · Technik · 0.15", { value: null, valueState: "empty" })], 64),
     request.includeSlow || request.tests?.includes(clashes.id)
       ? testResult(clashes.id, [testCase("duct-1|beam-2|", "failed", "Clash 40 mm with Structural Framing · HEA 200", 3001, "Ducts · Rectangular · 3001", { related: [4002] })], 88)
       : { ...testResult(clashes.id, [], 0), status: "skipped", skip: "Slow: runs when slow tests are included or the test is run on its own." },
@@ -1091,6 +1117,49 @@ registerMocks({
     const full = version ? extension.versions[versionIndex(extension, version)].version.id : null;
     extension.summary = { ...extension.summary, loadedVersion: full };
     return extension.summary;
+  },
+  GetGitHubSources: async (payload) => {
+    await delay((payload as { check?: boolean } | null)?.check ? 700 : 100);
+    return structuredClone(githubSources);
+  },
+  PreviewGitHubSource: async (payload): Promise<GitHubPreview> => {
+    await delay(800);
+    const match = /^(?:https:\/\/github\.com\/)?([\w-]+\/[\w.-]+)/.exec((payload as { link: string }).link);
+    if (!match) return fail("This is not a link to a GitHub repository. Paste its address, for example https://github.com/owner/buttons.", "invalid");
+    if (match[1].endsWith("/secret")) return fail(`GitHub has no public repository ${match[1]}. A private one cannot be used.`, "not_found");
+    return {
+      repository: match[1], url: `https://github.com/${match[1]}`, commit: "b".repeat(40), message: "Doors: count by level", committedAt: new Date(Date.now() - 2 * 86400_000).toISOString(),
+      folders: [{ name: "Doors", buttons: ["Count doors", "Swing check"], tests: false }, { name: "bep-office", buttons: [], tests: true }],
+      notes: ["Skipped, because you have a button with the same id already: Renumber."],
+      alreadyAdded: githubSources.some((source) => source.repository === match[1]),
+    };
+  },
+  AddGitHubSource: async (payload) => {
+    await delay(900);
+    const { link, commit } = payload as { link: string; commit: string };
+    const repository = link.replace("https://github.com/", "").split("/").slice(0, 2).join("/");
+    const now = new Date().toISOString();
+    const source: GitHubSource = {
+      repository, url: `https://github.com/${repository}`, branch: null, path: null, directory: String.raw`C:\Users\you\AppData\Local\AnalyseTool\extensions-github\${repository.replace("/", ".")}`,
+      commit, message: "Doors: count by level", committedAt: now, installedAt: now, updateAvailable: false, latestMessage: null, checkedAt: now, checkError: null,
+      folders: [{ name: "Doors", buttons: ["Count doors", "Swing check"], tests: false }, { name: "bep-office", buttons: [], tests: true }], notes: [],
+    };
+    githubSources = [...githubSources, source];
+    paneFolders.push(githubFolder(repository, "Doors", ["Count doors", "Swing check"]));
+    return source;
+  },
+  UpdateGitHubSource: async (payload) => {
+    await delay(900);
+    const { repository } = payload as { repository: string };
+    githubSources = githubSources.map((source) => (source.repository === repository ? { ...source, message: source.latestMessage ?? source.message, updateAvailable: false, latestMessage: null } : source));
+    return githubSources.find((source) => source.repository === repository);
+  },
+  RemoveGitHubSource: async (payload) => {
+    await delay(300);
+    const { repository } = payload as { repository: string };
+    githubSources = githubSources.filter((source) => source.repository !== repository);
+    for (let index = paneFolders.length - 1; index >= 0; index--) if (paneFolders[index].repository === repository) paneFolders.splice(index, 1);
+    return githubSources;
   },
   GetExtensionRoots: () => roots,
   AddExtensionRoot: async (payload) => {

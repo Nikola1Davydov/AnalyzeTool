@@ -29,10 +29,15 @@ export const extensionCommands = {
   RemoveExtensionRoot: "RemoveExtensionRoot",
   SetAuthoringRoot: "SetAuthoringRoot",
   InstallExtensionPackage: "InstallExtensionPackage",
+  GetGitHubSources: "GetGitHubSources",
+  PreviewGitHubSource: "PreviewGitHubSource",
+  AddGitHubSource: "AddGitHubSource",
+  UpdateGitHubSource: "UpdateGitHubSource",
+  RemoveGitHubSource: "RemoveGitHubSource",
 } as const;
 
-/** `Dev` — the user's own; `Managed` — an installed package. */
-export type ExtensionZone = "Managed" | "Dev";
+/** `Dev` — the user's own; `Managed` — an installed package; `GitHub` — shared on GitHub, it only runs here. */
+export type ExtensionZone = "Managed" | "Dev" | "GitHub";
 
 /** `Source` — C# sources AnalyseTool compiles; `Dll` — a prebuilt DLL; `Page` — no commands. */
 export type ExtensionKind = "Source" | "Dll" | "Page";
@@ -294,12 +299,53 @@ export interface PinExtensionVersionRequest {
   version: string | null;
 }
 
+// ---- Buttons from GitHub (source/AnalyseTool.Extensions/Sharing/GitHubSources.cs) ------------------------
+
+/** A tab, a folder of model tests or an extension a repository brings. */
+export interface SharedFolder {
+  name: string;
+  buttons: string[];
+  tests: boolean;
+}
+
+export interface GitHubPreview {
+  /** `owner/repo` */
+  repository: string;
+  url: string;
+  /** Adding takes exactly this commit. */
+  commit: string;
+  message: string;
+  committedAt: string | null;
+  folders: SharedFolder[];
+  notes: string[];
+  alreadyAdded: boolean;
+}
+
+export interface GitHubSource {
+  repository: string;
+  url: string;
+  branch: string | null;
+  path: string | null;
+  directory: string;
+  commit: string;
+  message: string;
+  committedAt: string | null;
+  installedAt: string;
+  updateAvailable: boolean;
+  latestMessage: string | null;
+  checkedAt: string | null;
+  /** Why the last check got no answer. */
+  checkError: string | null;
+  folders: SharedFolder[];
+  notes: string[];
+}
+
 // ---- Folders --------------------------------------------------------------------------------------
 
 export interface ExtensionRoot {
   path: string;
   zone: ExtensionZone;
-  /** One of the two built-in roots, which cannot be removed. */
+  /** A root of AnalyseTool itself, which cannot be removed from the list. */
   isDefault: boolean;
 }
 

@@ -1,6 +1,8 @@
+using System.Net.Http;
 using AnalyseTool.Extensions;
 using AnalyseTool.Extensions.Catalog;
 using AnalyseTool.Extensions.Loading;
+using AnalyseTool.Extensions.Sharing;
 using AnalyseTool.Extensions.Storage;
 using AnalyseTool.Extensions.Testing;
 using AnalyseTool.Extensions.Usage;
@@ -40,6 +42,8 @@ public static class ExtensionsRegistration
             builder.Services.TryAddSingleton<ExtensionHost>();
             builder.Services.TryAddSingleton<ExtensionManager>();
             builder.Services.TryAddSingleton<ExtensionWatcher>();
+            builder.Services.TryAddSingleton(services => new GitHubSources(
+                new GitHubClient(new HttpClientHandler()), services.GetRequiredService<ExtensionPaths>(), services.GetRequiredService<ExtensionCatalog>(), services.GetRequiredService<ExtensionHost>(), TimeProvider.System));
             builder.Services.TryAddSingleton(services => new ButtonUsageStore(services.GetRequiredService<ExtensionPaths>()));
             builder.Services.AddHostedService(services => services.GetRequiredService<ExtensionWatcher>());
             return builder;

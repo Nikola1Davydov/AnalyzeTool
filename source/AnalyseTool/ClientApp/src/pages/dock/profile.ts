@@ -102,17 +102,24 @@ export function folderOf(key: string) {
   return slash < 0 ? key : key.slice(0, slash);
 }
 
+const isTab = (id: string) => id.toLowerCase().endsWith(".tab");
+
+/** What the ids of the buttons of a tab start with: `sheets.` for `sheets.tab` and for `owner.repo:sheets.tab`. */
+const tabPrefix = (id: string) => id.slice(id.indexOf(":") + 1, -"tab".length).toLowerCase();
+
 /**
  * The folder of the pane a button key belongs to: the folder of that id, or the tab whose buttons have ids
  * `<tab>.<button>` (a tab folder `sheets.tab` holds the keys `sheets.renumber/…`).
  */
-export function ownerOf<T extends { id: string; parts?: T[] | null; userTab?: T | null }>(folders: T[], key: string): T | undefined {
+export function ownerOf<T extends { id: string; buttons?: { key: string }[]; parts?: T[] | null; userTab?: T | null }>(folders: T[], key: string): T | undefined {
   const id = folderOf(key).toLowerCase();
   // The folders of «Older buttons» and the user's tab inside AnalyseTool are found as themselves: a button acts on its own folder
   const all = folders.flatMap((folder) => [...(folder.parts ?? []), ...(folder.userTab ? [folder.userTab] : []), folder]);
   return (
     all.find((folder) => folder.id.toLowerCase() === id) ??
-    all.find((folder) => folder.id.toLowerCase().endsWith(".tab") && id.startsWith(folder.id.toLowerCase().slice(0, -".tab".length) + "."))
+    // Two tabs can have one name, the user's and one from GitHub (`owner.repo:sheets.tab`): the one that has the button
+    all.find((folder) => folder.buttons?.some((button) => same(button.key, key)) && isTab(folder.id)) ??
+    all.find((folder) => isTab(folder.id) && id.startsWith(tabPrefix(folder.id)))
   );
 }
 

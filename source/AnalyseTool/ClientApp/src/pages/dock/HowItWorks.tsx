@@ -109,7 +109,7 @@ export function HowItWorks() {
         version: ✎ › «Code, files and versions…» shows, compares and restores them.
       </Step>
       <Step picture={<span className="guide-avatar">NI</span>} title="Your profile">
-        Top right: statistics of your buttons, packages (.zip extensions others shared), AI clients (what to paste into Claude Code,
+        Top right: statistics of your buttons, packages and GitHub (buttons others share, by a link or as a .zip), AI clients (what to paste into Claude Code,
         Codex, Cursor…), the folders of buttons, report a bug, about, tile size and theme.
       </Step>
     </div>
@@ -137,7 +137,8 @@ export function HowTestsWork() {
         is rolled back.
       </Step>
       <Step picture={<Glyph>✓ ✕</Glyph>} title="Passed, new failures, accepted, inconclusive">
-        A failure is one element (or a pair) that breaks the rule. Red: new. Accepted: known and agreed — it stays visible but does
+        A failure is one element (or a pair) that breaks the rule. A new one is as loud as its test: red — must be fixed, orange — a warning,
+        blue — only worth knowing. The author sets it with <span className="mono">.Severity(…)</span>; the worst come first. Accepted: known and agreed — it stays visible but does
         not fail the test. Inconclusive: Revit could not tell. An error is a bug in the test itself, with its file and line.
       </Step>
       <Step picture={<Glyph>ⓘ 👁</Glyph>} title="See the failing elements">

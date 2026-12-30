@@ -106,10 +106,11 @@ AnalyseTool is a free, open-source add-in for Revit 2025–2027.
   puts such a button into a tab.
 - **The AnalyseTool folder** holds **Parameters**: the shared parameters of your file and project in one table, binding to
   categories, and a printable A4 report of how well chosen parameters are filled.
-- **The profile** (your initials): **Statistics** (clicks, run times, failures — on this machine only), **Packages**
-  (`.zip` extensions others shared), **AI clients**, **Folders of buttons** (add a network folder your team shares),
+- **The profile** (your initials): **Statistics** (clicks, run times, failures — on this machine only), **Packages and
+  GitHub** (buttons others share: paste the link of a public repository and get its updates, or install a `.zip`), **AI clients**, **Folders of buttons** (add a network folder your team shares),
   **Report a bug**, **About** (the version, what is new; a dot on your initials when a newer version is out — AnalyseTool
-  asks GitHub once a day which release is the latest; nothing else leaves the computer), tile size and theme
+  asks GitHub once a day which release is the latest, and whether the repositories you added have something newer; nothing
+  else leaves the computer), tile size and theme
   (it follows Revit by default). **↻** reads every folder again.
 
 ## AI — the one you already use

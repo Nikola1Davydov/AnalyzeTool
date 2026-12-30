@@ -62,6 +62,9 @@ code.block,
 .warning-text {
   color: var(--colorPaletteDarkOrangeForeground1);
 }
+.info-text {
+  color: var(--colorPaletteBlueForeground2);
+}
 .added-text {
   color: var(--colorPaletteGreenForeground1);
 }
@@ -1708,9 +1711,14 @@ code.block,
   background: var(--colorPaletteRedBackground1);
   color: var(--colorPaletteRedForeground1);
 }
+.mt-message.warning,
 .mt-message.inconclusive {
   background: var(--colorPaletteDarkOrangeBackground1);
   color: var(--colorPaletteDarkOrangeForeground1);
+}
+.mt-message.info {
+  background: var(--colorPaletteBlueBackground2);
+  color: var(--colorPaletteBlueForeground2);
 }
 .mt-traits,
 .mt-actions {
@@ -1861,6 +1869,10 @@ button.mt-chip:hover {
 .mt-chip.warning,
 .mt-chip.warning b {
   color: var(--colorPaletteDarkOrangeForeground1);
+}
+.mt-chip.info,
+.mt-chip.info b {
+  color: var(--colorPaletteBlueForeground2);
 }
 .mt-spark {
   display: inline-flex;

@@ -4,20 +4,23 @@ using System.Text.Json.Nodes;
 
 namespace AnalyseTool.Extensions.Storage;
 
-/// <summary>Where an extension folder comes from: the user's own folders, or packages the manager installed.</summary>
+/// <summary>Where an extension folder comes from: the user's own folders, packages the manager installed, or a repository on GitHub.</summary>
 public enum ExtensionZone
 {
     /// <summary>Installed by the extension manager (<c>extensions-dist</c>): updated and removed by it.</summary>
     Managed,
 
     /// <summary>The user's own folders (<c>extensions</c> and every added folder): created, edited and versioned by the user.</summary>
-    Dev
+    Dev,
+
+    /// <summary>Shared on GitHub (<c>extensions-github</c>): they only run here, the author changes them and an update replaces them.</summary>
+    GitHub
 }
 
 /// <summary>A folder that holds extension folders.</summary>
 /// <param name="Path">The full path.</param>
 /// <param name="Zone">Who owns its extensions.</param>
-/// <param name="IsDefault">One of the two built-in roots, which cannot be removed.</param>
+/// <param name="IsDefault">A root of AnalyseTool itself, which cannot be removed from the list of folders.</param>
 public sealed record ExtensionRoot(string Path, ExtensionZone Zone, bool IsDefault);
 
 /// <summary>
@@ -28,6 +31,7 @@ public sealed record ExtensionRoot(string Path, ExtensionZone Zone, bool IsDefau
 ///     <list type="bullet">
 ///         <item><c>%LOCALAPPDATA%\AnalyseTool\extensions\</c> — the user's own extensions: where «New button» creates one.</item>
 ///         <item><c>%LOCALAPPDATA%\AnalyseTool\extensions-dist\</c> — installed packages.</item>
+///         <item><c>%LOCALAPPDATA%\AnalyseTool\extensions-github\&lt;owner&gt;.&lt;repo&gt;\</c> — buttons shared on GitHub, listed in <c>github-sources.json</c>.</item>
 ///         <item><c>extensions.json</c> — further folders the user added (a network share, a git checkout) and the authoring root.</item>
 ///         <item><c>extensions-state.json</c> — disabled extensions and the versions extensions are pinned to.</item>
 ///     </list>
@@ -43,6 +47,15 @@ public sealed class ExtensionPaths(string profileRoot)
     /// <summary>Gets the folder of installed packages.</summary>
     public string ManagedRoot => Path.Combine(ProfileRoot, "extensions-dist");
 
+    /// <summary>The folder of <see cref="GitHubRoot" /> for downloads and swaps: no root of extensions.</summary>
+    internal const string GitHubWorkFolder = ".work";
+
+    /// <summary>Gets the folder of the buttons shared on GitHub: one root per repository.</summary>
+    public string GitHubRoot => Path.Combine(ProfileRoot, "extensions-github");
+
+    /// <summary>Gets the file with the added repositories.</summary>
+    public string GitHubSourcesFile => Path.Combine(ProfileRoot, "github-sources.json");
+
     /// <summary>Gets the file with the user's added folders.</summary>
     public string SourcesFile => Path.Combine(ProfileRoot, "extensions.json");
 
@@ -55,7 +68,22 @@ public sealed class ExtensionPaths(string profileRoot)
         return new ExtensionPaths(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AnalyseTool"));
     }
 
-    /// <summary>Gets every root: the two built-in ones first, then the user's.</summary>
+    /// <summary>The repository (<c>owner/repo</c>) a folder was installed from; <see langword="null" /> for a folder outside <see cref="GitHubRoot" />.</summary>
+    public string? RepositoryOf(string directory)
+    {
+        var relative = Path.GetRelativePath(GitHubRoot, Path.GetFullPath(directory));
+        if (Path.IsPathRooted(relative) || relative.StartsWith('.'))
+        {
+            return null;
+        }
+
+        // The name of an owner has no dot: the first one separates it from the repository
+        var folder = relative.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)[0];
+        var dot = folder.IndexOf('.');
+        return dot > 0 ? $"{folder[..dot]}/{folder[(dot + 1)..]}" : null;
+    }
+
+    /// <summary>Gets every root: the two built-in ones first, then the user's, then the repositories — of two extensions with one id the first wins, so the user's own.</summary>
     public IReadOnlyList<ExtensionRoot> GetRoots()
     {
         var roots = new List<ExtensionRoot>
@@ -69,6 +97,16 @@ public sealed class ExtensionPaths(string profileRoot)
             if (!roots.Any(root => SamePath(root.Path, path)))
             {
                 roots.Add(new ExtensionRoot(path, ExtensionZone.Dev, false));
+            }
+        }
+
+        foreach (var source in (JsonFile.Read(GitHubSourcesFile) as JsonObject)?["sources"] as JsonArray ?? [])
+        {
+            // The file can be edited by hand: only a plain folder name counts
+            var folder = ((source as JsonObject)?["repository"] as JsonValue)?.TryGetValue<string>(out var repository) == true ? repository.Replace('/', '.') : "";
+            if (folder.Length > 0 && !folder.StartsWith('.') && folder.IndexOfAny(['\\', ':']) < 0)
+            {
+                roots.Add(new ExtensionRoot(Path.Combine(GitHubRoot, folder), ExtensionZone.GitHub, true));
             }
         }
 
@@ -91,7 +129,7 @@ public sealed class ExtensionPaths(string profileRoot)
     public string AddRoot(string path)
     {
         var full = Path.GetFullPath(path.Trim());
-        if (SamePath(full, DevRoot) || SamePath(full, ManagedRoot))
+        if (SamePath(full, DevRoot) || SamePath(full, ManagedRoot) || SamePath(full, GitHubRoot) || RepositoryOf(full) is not null)
         {
             return full;
         }
@@ -135,7 +173,7 @@ public sealed class ExtensionPaths(string profileRoot)
 
         if (root.Zone != ExtensionZone.Dev)
         {
-            return "Installed packages are managed by the extension manager: an update would overwrite anything created there.";
+            return "Installed packages and buttons from GitHub are not yours to change: an update would overwrite anything created there.";
         }
 
         var sources = ReadSources();
