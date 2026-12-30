@@ -141,7 +141,7 @@ public sealed partial class WebViewHost : ContentControl, IDisposable
             };
             _transport.Attach();
             _webView = webView;
-            var driver = AutomationCommands is null ? null : await PageDriver.AttachAsync(webView.CoreWebView2, () => _transport?.IsBusy ?? false, AutomationAnimated);
+            var driver = AutomationCommands is null ? null : await PageDriver.AttachAsync(webView.CoreWebView2, () => _transport?.IsBusy ?? false, AutomationAnimated, AskUserAsync);
 
             if (_page is not null)
             {
@@ -286,6 +286,26 @@ public sealed partial class WebViewHost : ContentControl, IDisposable
         }
 
         LogNavigationBlocked(_services.Logger, uri);
+    }
+
+    /// <summary>Shows a dialog of a page an AI client uses to the user.</summary>
+    private async Task<bool> AskUserAsync(CoreWebView2ScriptDialogKind kind, string message)
+    {
+        // After the event of the WebView: a modal dialog inside it would block the WebView
+        return await Dispatcher.InvokeAsync(() =>
+        {
+            var window = Window.GetWindow(this);
+            var (text, buttons) = kind switch
+            {
+                CoreWebView2ScriptDialogKind.Confirm => (message, MessageBoxButton.OKCancel),
+                CoreWebView2ScriptDialogKind.Prompt => ($"{message}\n\nThis window cannot ask for a text. Open the button yourself to answer.", MessageBoxButton.OK),
+                _ => (message, MessageBoxButton.OK)
+            };
+            var answer = window is null
+                ? MessageBox.Show(text, "AnalyseTool", buttons)
+                : MessageBox.Show(window, text, window.Title, buttons);
+            return answer == MessageBoxResult.OK && kind != CoreWebView2ScriptDialogKind.Prompt;
+        });
     }
 
     private void ShowMessage(string text, string? linkText, string? linkUrl)

@@ -20,8 +20,6 @@ export interface ActOnPageRequest {
   element?: number | null;
   /** Type: the text, empty to clear the field. Choose: the text of the option. Press: Enter, Tab, Escape, Space, Backspace, Delete, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Home, End, PageUp or PageDown. */
   text?: string | null;
-  /** Answer a question of the page (confirm) with OK. Without it the answer is Cancel, and notes says what it asked. */
-  acceptDialogs?: boolean;
 }
 
 /** The active view; `LevelId` is null for views without a generating level. */

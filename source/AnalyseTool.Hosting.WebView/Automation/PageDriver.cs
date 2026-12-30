@@ -38,28 +38,34 @@ internal sealed class PageDriver
     private readonly CoreWebView2 _core;
     private readonly Func<bool> _busy;
     private readonly bool _animate;
+    private readonly Func<CoreWebView2ScriptDialogKind, string, Task<bool>> _askUser;
     private readonly List<string> _notes = [];
     private bool _loading;
-    private bool _acceptDialogs;
+    private TaskCompletionSource? _question;
     private bool _typed;
     private int _next = 1;
 
-    private PageDriver(CoreWebView2 core, Func<bool> busy, bool animate)
+    /// <summary>Gets or sets how long a call waits for the user to answer a question of the page.</summary>
+    internal TimeSpan QuestionTimeout { get; set; } = TimeSpan.FromSeconds(45);
+
+    private PageDriver(CoreWebView2 core, Func<bool> busy, bool animate, Func<CoreWebView2ScriptDialogKind, string, Task<bool>> askUser)
     {
         _core = core;
         _busy = busy;
         _animate = animate;
+        _askUser = askUser;
     }
 
     /// <summary>Prepares a WebView, before it navigates.</summary>
     /// <param name="core">The WebView.</param>
     /// <param name="busy">Whether a command of the page still runs.</param>
     /// <param name="animate">Show the user what happens: a pointer goes to the element, the text comes letter by letter.</param>
-    public static async Task<PageDriver> AttachAsync(CoreWebView2 core, Func<bool> busy, bool animate)
+    /// <param name="askUser">Shows a dialog of the page to the user; whether they said OK. Only they answer, never the client.</param>
+    public static async Task<PageDriver> AttachAsync(CoreWebView2 core, Func<bool> busy, bool animate, Func<CoreWebView2ScriptDialogKind, string, Task<bool>> askUser)
     {
-        var driver = new PageDriver(core, busy, animate) { _loading = true };
+        var driver = new PageDriver(core, busy, animate, askUser) { _loading = true };
 
-        // A dialog of the page would wait for the user, and every call with it: answer it and say so
+        // Not the dialogs of the WebView: OnScriptDialog shows them, and knows while one waits for the user
         core.Settings.AreDefaultScriptDialogsEnabled = false;
         core.ScriptDialogOpening += driver.OnScriptDialog;
         core.NavigationStarting += (_, args) => driver._loading = !args.Cancel;
@@ -86,6 +92,7 @@ internal sealed class PageDriver
     /// <summary>Waits until the page is quiet, then reads it.</summary>
     public async Task<PageSnapshot> ReadAsync(CancellationToken cancellationToken)
     {
+        await QuestionAsync(cancellationToken);
         var busy = !await SettleAsync(cancellationToken);
         var read = await RunAsync<ReadResult>($"read({MaxContent})", cancellationToken);
         _next = Math.Max(_next, read.Next);
@@ -97,30 +104,24 @@ internal sealed class PageDriver
     /// <summary>Does one thing on the page, then reads it.</summary>
     public async Task<PageSnapshot> ActAsync(PageAction action, CancellationToken cancellationToken)
     {
-        _acceptDialogs = action.AcceptDialogs;
+        await QuestionAsync(cancellationToken);
         _typed = action.Kind is PageActionKind.Type or PageActionKind.Press;
-        try
+        await (action.Kind switch
         {
-            await (action.Kind switch
-            {
-                PageActionKind.Click => ClickAsync(Element(action), cancellationToken),
-                PageActionKind.Type => TypeAsync(Element(action), action.Text ?? "", cancellationToken),
-                PageActionKind.Choose => ChooseAsync(Element(action), action.Text ?? "", cancellationToken),
-                PageActionKind.Press => PressAsync(action, cancellationToken),
-                _ => throw new CommandException(CommandErrorCodes.BadRequest, $"Unknown action {action.Kind}.")
-            });
-            await ShowAsync("rest()", cancellationToken);
-            return await ReadAsync(cancellationToken);
-        }
-        finally
-        {
-            _acceptDialogs = false;
-        }
+            PageActionKind.Click => ClickAsync(Element(action), cancellationToken),
+            PageActionKind.Type => TypeAsync(Element(action), action.Text ?? "", cancellationToken),
+            PageActionKind.Choose => ChooseAsync(Element(action), action.Text ?? "", cancellationToken),
+            PageActionKind.Press => PressAsync(action, cancellationToken),
+            _ => throw new CommandException(CommandErrorCodes.BadRequest, $"Unknown action {action.Kind}.")
+        });
+        await ShowAsync("rest()", cancellationToken);
+        return await ReadAsync(cancellationToken);
     }
 
     /// <summary>A PNG of what the window shows.</summary>
     public async Task<byte[]> CaptureAsync(CancellationToken cancellationToken)
     {
+        await QuestionAsync(cancellationToken);
         await SettleAsync(cancellationToken);
         // The page as it is, without the pointer
         await ShowAsync("clear()", cancellationToken);
@@ -266,6 +267,12 @@ internal sealed class PageDriver
         _typed = false;
         while (quiet < enough)
         {
+            if (_question is not null)
+            {
+                await QuestionAsync(cancellationToken);
+                end = DateTime.UtcNow + CallTimeout;
+            }
+
             if (DateTime.UtcNow > end)
             {
                 return false;
@@ -281,56 +288,87 @@ internal sealed class PageDriver
     private async Task<T> RunAsync<T>(string call, CancellationToken cancellationToken) where T : ScriptResult
     {
         var script = $"(function () {{ try {{ ({PageScript.Library})({_next}); return window.__atPage.{call}; }} catch (e) {{ return {{ error: 'The page could not be read: ' + e.message }}; }} }})()";
-        string json;
-        try
-        {
-            json = await _core.ExecuteScriptAsync(script).WaitAsync(CallTimeout, cancellationToken);
-        }
-        catch (TimeoutException)
-        {
-            throw NoAnswer();
-        }
-
+        var json = await AnswerAsync(_core.ExecuteScriptAsync(script), cancellationToken);
         var result = JsonSerializer.Deserialize<T>(json, Json) ?? throw new CommandException(PageErrorCodes.PageFailed, "The page gave no answer. It may be loading: read it again.");
         return result.Error is null ? result : throw new CommandException(PageErrorCodes.PageActionRefused, result.Error);
     }
 
     private async Task ProtocolAsync(string method, object parameters, CancellationToken cancellationToken)
     {
+        await AnswerAsync(_core.CallDevToolsProtocolMethodAsync(method, JsonSerializer.Serialize(parameters)), cancellationToken);
+    }
+
+    /// <summary>Waits for an answer of the page; a question to the user stops its scripts for as long as they need.</summary>
+    private async Task<string> AnswerAsync(Task<string> answer, CancellationToken cancellationToken)
+    {
         try
         {
-            await _core.CallDevToolsProtocolMethodAsync(method, JsonSerializer.Serialize(parameters)).WaitAsync(CallTimeout, cancellationToken);
+            try
+            {
+                return await answer.WaitAsync(CallTimeout, cancellationToken);
+            }
+            catch (TimeoutException) when (_question is not null)
+            {
+                await QuestionAsync(cancellationToken);
+                return await answer.WaitAsync(CallTimeout, cancellationToken);
+            }
         }
         catch (TimeoutException)
         {
-            throw NoAnswer();
+            throw new CommandException(PageErrorCodes.PageFailed, "The page does not answer: a script of it may run without end. Open the button again.");
         }
     }
 
-    private static CommandException NoAnswer()
+    /// <summary>Waits while the page asks the user something.</summary>
+    private async Task QuestionAsync(CancellationToken cancellationToken)
     {
-        return new CommandException(PageErrorCodes.PageFailed, "The page does not answer: a script of it may run without end. Open the button again.");
+        while (_question is { } question)
+        {
+            try
+            {
+                await question.Task.WaitAsync(QuestionTimeout, cancellationToken);
+            }
+            catch (TimeoutException)
+            {
+                throw new CommandException(PageErrorCodes.PageWaitsForUser,
+                    "The page asks the user a question in Revit, and only they can answer it. Tell them, and read the page after their answer: what they confirm runs then. Do not repeat the action.");
+            }
+        }
     }
 
-    private void OnScriptDialog(object? sender, CoreWebView2ScriptDialogOpeningEventArgs args)
+    private async void OnScriptDialog(object? sender, CoreWebView2ScriptDialogOpeningEventArgs args)
     {
-        switch (args.Kind)
+        if (args.Kind == CoreWebView2ScriptDialogKind.Beforeunload)
         {
-            case CoreWebView2ScriptDialogKind.Alert:
+            args.Accept();
+            return;
+        }
+
+        // Whoever clicked: a page asks before it changes something, and that is for the user to say
+        var question = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _question = question;
+        try
+        {
+            using var deferral = args.GetDeferral();
+            var message = args.Message;
+            var accepted = await _askUser(args.Kind, message);
+            if (accepted)
+            {
                 args.Accept();
-                _notes.Add($"The page said: «{args.Message}»");
-                break;
-            case CoreWebView2ScriptDialogKind.Beforeunload:
-                args.Accept();
-                break;
-            case CoreWebView2ScriptDialogKind.Confirm when _acceptDialogs:
-                args.Accept();
-                _notes.Add($"The page asked: «{args.Message}» — answered OK.");
-                break;
-            default:
-                _notes.Add($"The page asked: «{args.Message}» — answered Cancel." +
-                           (args.Kind == CoreWebView2ScriptDialogKind.Confirm ? " To answer OK, repeat the action with acceptDialogs: true." : ""));
-                break;
+            }
+
+            _notes.Add(args.Kind == CoreWebView2ScriptDialogKind.Alert
+                ? $"The page told the user: «{message}»"
+                : $"The page asked the user: «{message}» — they answered {(accepted ? "OK" : "Cancel")}.");
+        }
+        catch (Exception exception) when (exception is ObjectDisposedException or InvalidOperationException or System.Runtime.InteropServices.COMException)
+        {
+            // The window was closed with the question open: nobody waits for the answer
+        }
+        finally
+        {
+            _question = null;
+            question.SetResult();
         }
     }
 

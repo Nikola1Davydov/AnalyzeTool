@@ -110,21 +110,21 @@ public sealed class ReadPage(AiPageSwitch pages, IPageAutomation automation) : I
 public sealed record ActOnPageRequest(
     [property: Description("Click — clicks the element; Type — replaces the text of a field (dates as 2026-12-30); Choose — chooses an option of a select; Press — presses a key.")] PageActionKind Action,
     [property: Description("The number of the element from the last content, without the brackets. Optional for Press.")] int? Element = null,
-    [property: Description("Type: the text, empty to clear the field. Choose: the text of the option. Press: Enter, Tab, Escape, Space, Backspace, Delete, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Home, End, PageUp or PageDown.")] string? Text = null,
-    [property: Description("Answer a question of the page (confirm) with OK. Without it the answer is Cancel, and notes says what it asked.")] bool AcceptDialogs = false);
+    [property: Description("Type: the text, empty to clear the field. Choose: the text of the option. Press: Enter, Tab, Escape, Space, Backspace, Delete, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Home, End, PageUp or PageDown.")] string? Text = null);
 
 /// <summary>Clicks, types or chooses on the page <see cref="OpenButtonPage" /> opened.</summary>
 [McpTool(Destructive = true, Title = "Click or type on the open page")]
 [Command(Description =
     "Does one thing on the page opened with OpenButtonPage, as the mouse and the keyboard of a user would, waits until its commands end and returns what it shows then. " +
-    "A click runs what the button on the page does: it can change the model.")]
+    "A click runs what the button on the page does: it can change the model. A question of the page (confirm) is shown to the user and only they answer it: " +
+    "the call waits for them, and after a while fails with page_waits_for_user — then tell them and use ReadPage, do not click again.")]
 public sealed class ActOnPage(AiPageSwitch pages, IPageAutomation automation) : ICommand<ActOnPageRequest, PageSnapshot>
 {
     /// <inheritdoc />
     public Task<PageSnapshot> ExecuteAsync(ActOnPageRequest request, CommandContext context)
     {
         pages.Require();
-        return automation.ActAsync(new PageAction(request.Action, request.Element, request.Text, request.AcceptDialogs), context.CancellationToken);
+        return automation.ActAsync(new PageAction(request.Action, request.Element, request.Text), context.CancellationToken);
     }
 }
 

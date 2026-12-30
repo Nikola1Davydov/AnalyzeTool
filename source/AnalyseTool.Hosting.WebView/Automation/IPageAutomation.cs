@@ -30,9 +30,8 @@ public enum PageActionKind
 /// <param name="Kind">What to do.</param>
 /// <param name="Element">The number of the element.</param>
 /// <param name="Text">The text, the option or the key.</param>
-/// <param name="AcceptDialogs">Whether a question of the page (<c>confirm</c>) is answered with OK.</param>
 [PublicAPI]
-public sealed record PageAction(PageActionKind Kind, int? Element = null, string? Text = null, bool AcceptDialogs = false);
+public sealed record PageAction(PageActionKind Kind, int? Element = null, string? Text = null);
 
 /// <summary>What a page shows.</summary>
 /// <param name="Title">Its title.</param>
@@ -56,6 +55,9 @@ public static class PageErrorCodes
 
     /// <summary>The page does not load or answer.</summary>
     public const string PageFailed = "page_failed";
+
+    /// <summary>The page asks the user a question, and they have not answered yet.</summary>
+    public const string PageWaitsForUser = "page_waits_for_user";
 
     /// <summary>A page an AI client uses called a command that is not open to AI clients.</summary>
     public const string CommandNotForAi = "command_not_for_ai";
