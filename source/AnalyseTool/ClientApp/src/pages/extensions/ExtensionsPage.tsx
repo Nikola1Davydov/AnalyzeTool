@@ -23,12 +23,13 @@ import {
   Open16Regular,
   Settings16Regular,
 } from "@fluentui/react-icons";
-import { type ExtensionList, type ExtensionSummary, extensionCommands } from "../../api/extensions";
+import { type ExtensionList, type ExtensionSummary, extensionCommands, isReadOnly } from "../../api/extensions";
 import { browseFile, openPath, openWindow } from "../../api/app";
 import { plural } from "../../components/format";
 import { errorText, useNotify } from "../../components/notify";
 import { Empty, Page } from "../../components/Page";
 import { useAppQuery } from "../../revit/hooks";
+import { usePolicy } from "../../revit/policy";
 import { href, navigate } from "../../router";
 import { useExtensionActions, useInstallPackage } from "./actions";
 import { DiagnosticsList, KindBadge, StatusBadges, VersionBadge } from "./parts";
@@ -39,6 +40,7 @@ export function ExtensionsPage() {
   const actions = useExtensionActions();
   const notify = useNotify();
   const install = useInstallPackage();
+  const policy = usePolicy();
   const extensions = [...(list.data?.extensions ?? [])].sort(
     (a, b) => (a.zone === b.zone ? a.name.localeCompare(b.name) : a.zone === "Dev" ? -1 : 1),
   );
@@ -55,12 +57,12 @@ export function ExtensionsPage() {
       }
       actions={
         <>
-          <Button appearance="primary" icon={<Add16Regular />} onClick={() => navigate("/extensions/new")}>
+          <Button appearance="primary" icon={<Add16Regular />} disabled={!policy.ownButtons} onClick={() => navigate("/extensions/new")}>
             New button
           </Button>
           <Button
             icon={<ArrowDownload16Regular />}
-            disabled={install.busy}
+            disabled={install.busy || !policy.ownButtons}
             onClick={async () => {
               try {
                 const path = await browseFile({ title: "Install extension package", filter: "Extension package|*.zip" });
@@ -113,8 +115,14 @@ export function ExtensionsPage() {
 
       {list.isSuccess && !extensions.length && (
         <Empty>
-          No extensions yet. <Link href={href("/extensions/new")}>Create your first button</Link> — AnalyseTool writes the C#
-          for you to edit, and keeps every saved version.
+          {policy.ownButtons ? (
+            <>
+              No extensions yet. <Link href={href("/extensions/new")}>Create your first button</Link> — AnalyseTool writes the C#
+              for you to edit, and keeps every saved version.
+            </>
+          ) : (
+            "No extensions. Your organization turned off buttons of your own."
+          )}
         </Empty>
       )}
 
@@ -183,7 +191,7 @@ function ExtensionItem({
             <MenuPopover>
               <MenuList>
                 <MenuItem icon={<Open16Regular />} onClick={() => navigate(detail)}>
-                  {extension.zone === "GitHub" ? "Details and code" : "Details and versions"}
+                  {isReadOnly(extension) ? "Details and code" : "Details and versions"}
                 </MenuItem>
                 <MenuItem
                   icon={<FolderOpen16Regular />}
@@ -194,7 +202,7 @@ function ExtensionItem({
                 <MenuItem icon={<ArrowClockwise16Regular />} onClick={() => actions.reload.mutate({ id: extension.id })}>
                   Reload
                 </MenuItem>
-                {extension.zone !== "GitHub" && (
+                {!isReadOnly(extension) && (
                   <MenuItem icon={<Delete16Regular />} onClick={() => void actions.remove(extension)}>
                     Remove…
                   </MenuItem>

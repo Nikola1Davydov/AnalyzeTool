@@ -14,7 +14,7 @@ How the add-in starts, where the code goes and why. The rules an agent must not 
 | `source/AnalyseTool.Hosting.Mcp` | Module: an MCP server inside Revit, the transport of AI clients to the pipeline. No WPF. |
 | `source/AnalyseTool.Hosting.Scripting` | Module: the `ExecuteCode` command — C# compiled with Roslyn and run inside Revit. No WPF. |
 | `source/AnalyseTool.Hosting.Visualization` | Module: `IGeometryOverlay` — geometry drawn over the views with DirectContext3D, nothing added to the model. No WPF. |
-| `source/AnalyseTool.Sdk` | The public contract of extensions (`IRevitTask`, `IRevitContext`, `RevitPayload`, `[RevitCommand]`), packed to NuGet. |
+| `source/AnalyseTool.Sdk` | The public contract of extensions (`IRevitTask`, `RevitTask<TRequest, TResult>`, `IRevitContext`, `RevitPayload`, `[RevitCommand]`), packed to NuGet. |
 | `source/AnalyseTool.Extensions` | Module: the user's buttons — tab folders laid out as the ribbon (`<Tab>.tab\<Panel>.panel\<Button>.pushbutton\`, one extension and one git history per button) and 1.x folders with a `plugin.json`; compiled from C# or loaded as DLLs, reloaded when they change. No WPF. |
 | `build/` | The build pipeline (ModularPipelines): boundary check, `ClientApp`, compile, `pack`. |
 | `install/` | The `.msi` builder (WixSharp). |
@@ -260,7 +260,8 @@ acme.sample  .git\
 * **DLLs** (`entryAssembly`, `<year>\X.dll`) load as in 1.x. Both kinds load from bytes into a collectible
   `ExtensionLoadContext`; the Sdk and Newtonsoft resolve to the add-in's own copies (type identity).
 * **Commands.** `SdkCommands` turns each `IRevitTask` into a `CommandDescriptor` named `<id>.<Name>` with
-  `CommandAnnotations` (MCP exposure, hints, input/output schemas); `ExtensionHost` registers them as the registry group of
+  `CommandAnnotations` (MCP exposure, hints, and the schemas of a `RevitTask<TRequest, TResult>` or of the attribute, made by
+  `SdkSchemas` to match what Newtonsoft writes); `ExtensionHost` registers them as the registry group of
   the extension, so they run through the same pipeline as built-in commands and appear or disappear without a restart.
 * **Live.** `ExtensionWatcher` watches the roots: a saved file reloads its extension a moment later; `ExtensionHost.Changed`
   rebuilds the ribbon buttons (AdWindows) and MCP announces `tools/list_changed`.

@@ -47,7 +47,12 @@ public sealed partial class ExtensionWatcher(ExtensionHost host, ExtensionPaths 
             {
                 try
                 {
-                    Directory.CreateDirectory(root.Path);
+                    // The folder of the organization is not ours to make: an unreachable share is a line of the log
+                    if (root.Zone != ExtensionZone.Company)
+                    {
+                        Directory.CreateDirectory(root.Path);
+                    }
+
                     var watcher = new FileSystemWatcher(root.Path)
                     {
                         IncludeSubdirectories = true,

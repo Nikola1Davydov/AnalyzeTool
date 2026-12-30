@@ -64,6 +64,7 @@
         <PackageVersion Include="LibGit2Sharp" Version="0.32.0"/>
 
         <!-- Compile-time only -->
+        <PackageVersion Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" Version="4.14.0"/>
         <PackageVersion Include="JetBrains.Annotations" Version="2026.2.0"/>
         <PackageVersion Include="Polyfill" Version="11.4.3"/>
     </ItemGroup>

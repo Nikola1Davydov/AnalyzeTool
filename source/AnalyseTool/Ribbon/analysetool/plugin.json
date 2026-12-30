@@ -60,6 +60,16 @@
         "ribbon": false
       },
       {
+        "name": "Hatches",
+        "icon": "glyph:ECA5",
+        "tooltip": "Makes fill patterns: from lines and dashes, drawn by hand, from a .pat file or from the lines selected in Revit.",
+        "command": "OpenWindow",
+        "args": {
+          "route": "/hatches"
+        },
+        "ribbon": false
+      },
+      {
         "name": "Manage buttons",
         "icon": "glyph:EA86",
         "tooltip": "Your buttons: their versions, errors and folders.",

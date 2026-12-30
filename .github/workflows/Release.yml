@@ -87,6 +87,7 @@ jobs:
       # --skip-duplicate makes it idempotent: an Sdk version that is on nuget.org already is skipped, so
       # releases that do not touch the Sdk need nothing. Before the GitHub release on purpose: a failed
       # push stops the release before the tag exists.
+      # After a release with a new Sdk version: move the lines of PublicAPI.Unshipped.txt to PublicAPI.Shipped.txt.
       - name: Pack the Sdk
         if: steps.version.outputs.release == 'true'
         run: dotnet pack source/AnalyseTool.Sdk/AnalyseTool.Sdk.csproj -c Release.R25 -o output/nuget

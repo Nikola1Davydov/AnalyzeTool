@@ -1,0 +1,117 @@
+#nullable enable
+AnalyseTool.Sdk.IProgressAware
+AnalyseTool.Sdk.IProgressAware.Progress.get -> System.IProgress<AnalyseTool.Sdk.ProgressInfo!>?
+AnalyseTool.Sdk.IProgressAware.Progress.set -> void
+AnalyseTool.Sdk.IRevitContext
+AnalyseTool.Sdk.IRevitContext.Payload.get -> AnalyseTool.Sdk.RevitPayload!
+AnalyseTool.Sdk.IRevitContext.RunInRevitAsync(System.Action<Autodesk.Revit.UI.UIApplication!>! work) -> System.Threading.Tasks.Task!
+AnalyseTool.Sdk.IRevitContext.RunInRevitAsync<T>(System.Func<Autodesk.Revit.UI.UIApplication!, T>! work) -> System.Threading.Tasks.Task<T>!
+AnalyseTool.Sdk.IRevitTask
+AnalyseTool.Sdk.IRevitTask.ExecuteAsync(AnalyseTool.Sdk.IRevitContext! revitContext, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<object?>!
+AnalyseTool.Sdk.ProgressInfo
+AnalyseTool.Sdk.ProgressInfo.<Clone>$() -> AnalyseTool.Sdk.ProgressInfo!
+AnalyseTool.Sdk.ProgressInfo.Deconstruct(out double Fraction, out string? Message) -> void
+AnalyseTool.Sdk.ProgressInfo.Equals(AnalyseTool.Sdk.ProgressInfo? other) -> bool
+AnalyseTool.Sdk.ProgressInfo.Fraction.get -> double
+AnalyseTool.Sdk.ProgressInfo.Fraction.init -> void
+AnalyseTool.Sdk.ProgressInfo.Message.get -> string?
+AnalyseTool.Sdk.ProgressInfo.Message.init -> void
+AnalyseTool.Sdk.ProgressInfo.ProgressInfo(double Fraction, string? Message = null) -> void
+AnalyseTool.Sdk.RevitCommandAttribute
+AnalyseTool.Sdk.RevitCommandAttribute.Description.get -> string?
+AnalyseTool.Sdk.RevitCommandAttribute.Description.set -> void
+AnalyseTool.Sdk.RevitCommandAttribute.Destructive.get -> bool
+AnalyseTool.Sdk.RevitCommandAttribute.Destructive.set -> void
+AnalyseTool.Sdk.RevitCommandAttribute.HiddenFromMcp.get -> bool
+AnalyseTool.Sdk.RevitCommandAttribute.HiddenFromMcp.set -> void
+AnalyseTool.Sdk.RevitCommandAttribute.InputType.get -> System.Type?
+AnalyseTool.Sdk.RevitCommandAttribute.InputType.set -> void
+AnalyseTool.Sdk.RevitCommandAttribute.Name.get -> string?
+AnalyseTool.Sdk.RevitCommandAttribute.OutputType.get -> System.Type?
+AnalyseTool.Sdk.RevitCommandAttribute.OutputType.set -> void
+AnalyseTool.Sdk.RevitCommandAttribute.ReadOnly.get -> bool
+AnalyseTool.Sdk.RevitCommandAttribute.ReadOnly.set -> void
+AnalyseTool.Sdk.RevitCommandAttribute.RevitCommandAttribute() -> void
+AnalyseTool.Sdk.RevitCommandAttribute.RevitCommandAttribute(string! name) -> void
+AnalyseTool.Sdk.RevitPayload
+AnalyseTool.Sdk.RevitPayload.As<T>() -> T?
+AnalyseTool.Sdk.RevitPayload.RawJson.get -> string!
+AnalyseTool.Sdk.Testing.Evidence
+AnalyseTool.Sdk.Testing.Evidence.Box.get -> Autodesk.Revit.DB.Outline?
+AnalyseTool.Sdk.Testing.Evidence.Box.set -> void
+AnalyseTool.Sdk.Testing.Evidence.Element.get -> Autodesk.Revit.DB.Element?
+AnalyseTool.Sdk.Testing.Evidence.Element.set -> void
+AnalyseTool.Sdk.Testing.Evidence.Evidence() -> void
+AnalyseTool.Sdk.Testing.Evidence.Key.get -> string?
+AnalyseTool.Sdk.Testing.Evidence.Key.set -> void
+AnalyseTool.Sdk.Testing.Evidence.Point.get -> Autodesk.Revit.DB.XYZ?
+AnalyseTool.Sdk.Testing.Evidence.Point.set -> void
+AnalyseTool.Sdk.Testing.Evidence.Related.get -> System.Collections.Generic.IReadOnlyList<Autodesk.Revit.DB.Element!>!
+AnalyseTool.Sdk.Testing.Evidence.Related.set -> void
+AnalyseTool.Sdk.Testing.IElementSet<T>
+AnalyseTool.Sdk.Testing.IElementSet<T>.Check(string! name, System.Action<T!, AnalyseTool.Sdk.Testing.IModelTestContext!>! body, string! file = "", int line = 0) -> AnalyseTool.Sdk.Testing.IElementTest<T!>!
+AnalyseTool.Sdk.Testing.IElementSet<T>.Parameter(Autodesk.Revit.DB.BuiltInParameter parameter, string! file = "", int line = 0) -> AnalyseTool.Sdk.Testing.IValueRule<T!>!
+AnalyseTool.Sdk.Testing.IElementSet<T>.Parameter(string! name, string! file = "", int line = 0) -> AnalyseTool.Sdk.Testing.IValueRule<T!>!
+AnalyseTool.Sdk.Testing.IElementSet<T>.TypeName(string! file = "", int line = 0) -> AnalyseTool.Sdk.Testing.IValueRule<T!>!
+AnalyseTool.Sdk.Testing.IElementSet<T>.TypeParameter(Autodesk.Revit.DB.BuiltInParameter parameter, string! file = "", int line = 0) -> AnalyseTool.Sdk.Testing.IValueRule<T!>!
+AnalyseTool.Sdk.Testing.IElementSet<T>.TypeParameter(string! name, string! file = "", int line = 0) -> AnalyseTool.Sdk.Testing.IValueRule<T!>!
+AnalyseTool.Sdk.Testing.IElementSet<T>.Value(string! label, System.Func<T!, string?>! value, string! file = "", int line = 0) -> AnalyseTool.Sdk.Testing.IValueRule<T!>!
+AnalyseTool.Sdk.Testing.IElementSet<T>.Where(System.Func<T!, bool>! predicate) -> AnalyseTool.Sdk.Testing.IElementSet<T!>!
+AnalyseTool.Sdk.Testing.IElementTest<T>
+AnalyseTool.Sdk.Testing.IElementTest<T>.Fix(string! label, System.Action<T!, AnalyseTool.Sdk.Testing.IModelTestContext!>! apply) -> AnalyseTool.Sdk.Testing.IElementTest<T!>!
+AnalyseTool.Sdk.Testing.IElementTest<T>.Fix(string! label, System.Action<T!>! apply) -> AnalyseTool.Sdk.Testing.IElementTest<T!>!
+AnalyseTool.Sdk.Testing.IModelAssert
+AnalyseTool.Sdk.Testing.IModelAssert.Empty<TItem>(System.Collections.Generic.IEnumerable<TItem>! items, string! message) -> void
+AnalyseTool.Sdk.Testing.IModelAssert.Fail(string! message, AnalyseTool.Sdk.Testing.Evidence? evidence = null) -> void
+AnalyseTool.Sdk.Testing.IModelAssert.Inconclusive(string! reason, AnalyseTool.Sdk.Testing.Evidence? evidence = null) -> void
+AnalyseTool.Sdk.Testing.IModelAssert.NotEmpty(Autodesk.Revit.DB.Element! element, string! parameter) -> void
+AnalyseTool.Sdk.Testing.IModelAssert.True(bool condition, string! message, AnalyseTool.Sdk.Testing.Evidence? evidence = null) -> void
+AnalyseTool.Sdk.Testing.IModelTestContext
+AnalyseTool.Sdk.Testing.IModelTestContext.Assert.get -> AnalyseTool.Sdk.Testing.IModelAssert!
+AnalyseTool.Sdk.Testing.IModelTestContext.Cancellation.get -> System.Threading.CancellationToken
+AnalyseTool.Sdk.Testing.IModelTestContext.Document.get -> Autodesk.Revit.DB.Document!
+AnalyseTool.Sdk.Testing.IModelTestContext.Elements(params Autodesk.Revit.DB.BuiltInCategory[]! categories) -> System.Collections.Generic.IEnumerable<Autodesk.Revit.DB.Element!>!
+AnalyseTool.Sdk.Testing.IModelTestContext.Elements<T>() -> System.Collections.Generic.IEnumerable<T!>!
+AnalyseTool.Sdk.Testing.IModelTestSuite
+AnalyseTool.Sdk.Testing.IModelTestSuite.Define(AnalyseTool.Sdk.Testing.ISuite! suite) -> void
+AnalyseTool.Sdk.Testing.ISuite
+AnalyseTool.Sdk.Testing.ISuite.Elements(params Autodesk.Revit.DB.BuiltInCategory[]! categories) -> AnalyseTool.Sdk.Testing.IElementSet<Autodesk.Revit.DB.Element!>!
+AnalyseTool.Sdk.Testing.ISuite.Elements<T>() -> AnalyseTool.Sdk.Testing.IElementSet<T!>!
+AnalyseTool.Sdk.Testing.ISuite.Name(string! name) -> AnalyseTool.Sdk.Testing.ISuite!
+AnalyseTool.Sdk.Testing.ISuite.Test(string! name, System.Action<AnalyseTool.Sdk.Testing.IModelTestContext!>! body, string! file = "", int line = 0) -> AnalyseTool.Sdk.Testing.ITest!
+AnalyseTool.Sdk.Testing.ISuite.Trait(string! name, string! value) -> AnalyseTool.Sdk.Testing.ISuite!
+AnalyseTool.Sdk.Testing.ITest
+AnalyseTool.Sdk.Testing.ITest.Id(string! id) -> AnalyseTool.Sdk.Testing.ITest!
+AnalyseTool.Sdk.Testing.ITest.Name(string! name) -> AnalyseTool.Sdk.Testing.ITest!
+AnalyseTool.Sdk.Testing.ITest.Severity(AnalyseTool.Sdk.Testing.TestSeverity severity) -> AnalyseTool.Sdk.Testing.ITest!
+AnalyseTool.Sdk.Testing.ITest.Skip(string! reason) -> AnalyseTool.Sdk.Testing.ITest!
+AnalyseTool.Sdk.Testing.ITest.Slow() -> AnalyseTool.Sdk.Testing.ITest!
+AnalyseTool.Sdk.Testing.ITest.Trait(string! name, string! value) -> AnalyseTool.Sdk.Testing.ITest!
+AnalyseTool.Sdk.Testing.IValueRule<T>
+AnalyseTool.Sdk.Testing.IValueRule<T>.Equal(string! expected) -> AnalyseTool.Sdk.Testing.IValueRule<T!>!
+AnalyseTool.Sdk.Testing.IValueRule<T>.FixValue(string! value) -> AnalyseTool.Sdk.Testing.IValueRule<T!>!
+AnalyseTool.Sdk.Testing.IValueRule<T>.InRange(double min, double max) -> AnalyseTool.Sdk.Testing.IValueRule<T!>!
+AnalyseTool.Sdk.Testing.IValueRule<T>.Matches(string! pattern) -> AnalyseTool.Sdk.Testing.IValueRule<T!>!
+AnalyseTool.Sdk.Testing.IValueRule<T>.NotEmpty() -> AnalyseTool.Sdk.Testing.IValueRule<T!>!
+AnalyseTool.Sdk.Testing.IValueRule<T>.OneOf(params string![]! values) -> AnalyseTool.Sdk.Testing.IValueRule<T!>!
+AnalyseTool.Sdk.Testing.IValueRule<T>.Unique() -> AnalyseTool.Sdk.Testing.IValueRule<T!>!
+AnalyseTool.Sdk.Testing.TestSeverity
+AnalyseTool.Sdk.Testing.TestSeverity.Error = 2 -> AnalyseTool.Sdk.Testing.TestSeverity
+AnalyseTool.Sdk.Testing.TestSeverity.Info = 0 -> AnalyseTool.Sdk.Testing.TestSeverity
+AnalyseTool.Sdk.Testing.TestSeverity.Warning = 1 -> AnalyseTool.Sdk.Testing.TestSeverity
+AnalyseTool.Sdk.Testing.Units
+override AnalyseTool.Sdk.ProgressInfo.Equals(object? obj) -> bool
+override AnalyseTool.Sdk.ProgressInfo.GetHashCode() -> int
+override AnalyseTool.Sdk.ProgressInfo.ToString() -> string!
+static AnalyseTool.Sdk.ProgressInfo.operator !=(AnalyseTool.Sdk.ProgressInfo? left, AnalyseTool.Sdk.ProgressInfo? right) -> bool
+static AnalyseTool.Sdk.ProgressInfo.operator ==(AnalyseTool.Sdk.ProgressInfo? left, AnalyseTool.Sdk.ProgressInfo? right) -> bool
+static AnalyseTool.Sdk.Testing.Units.Deg(this double value) -> double
+static AnalyseTool.Sdk.Testing.Units.Deg(this int value) -> double
+static AnalyseTool.Sdk.Testing.Units.M(this double value) -> double
+static AnalyseTool.Sdk.Testing.Units.M(this int value) -> double
+static AnalyseTool.Sdk.Testing.Units.M2(this double value) -> double
+static AnalyseTool.Sdk.Testing.Units.M2(this int value) -> double
+static AnalyseTool.Sdk.Testing.Units.M3(this double value) -> double
+static AnalyseTool.Sdk.Testing.Units.M3(this int value) -> double
+static AnalyseTool.Sdk.Testing.Units.Mm(this double value) -> double
+static AnalyseTool.Sdk.Testing.Units.Mm(this int value) -> double

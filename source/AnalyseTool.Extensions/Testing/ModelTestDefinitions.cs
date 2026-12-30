@@ -374,6 +374,9 @@ internal sealed class SuiteDefinition
     /// <summary>Where the accepted failures of this suite live: the extension folder, or the profile for an installed package.</summary>
     public required string BaselineDirectory { get; init; }
 
+    /// <summary>Someone else changes its extension: it only runs here.</summary>
+    public bool ReadOnly { get; init; }
+
     public List<KeyValuePair<string, string>> Traits { get; } = [];
 
     public List<TestDefinition> Tests { get; } = [];

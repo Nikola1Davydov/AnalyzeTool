@@ -1,6 +1,7 @@
 using System.Reflection;
 using AnalyseTool.Hosting.Commands;
 using AnalyseTool.Hosting.Mcp;
+using AnalyseTool.Hosting.Policy;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 
@@ -24,12 +25,14 @@ public interface IScriptingSwitch
 }
 
 /// <summary>Applies <c>Scripting:Enabled</c> (on in <c>Development</c> by default) when the host starts, then the switch.</summary>
-internal sealed class ScriptingSwitch(CommandRegistry registry, IConfiguration configuration, IHostEnvironment environment) : IScriptingSwitch, IHostedService
+internal sealed class ScriptingSwitch(CommandRegistry registry, IConfiguration configuration, IHostEnvironment environment, OrganizationPolicy? policy = null) : IScriptingSwitch, IHostedService
 {
     /// <summary>The command group of the code commands.</summary>
     public const string Group = "scripting";
 
     private static readonly Type[] CommandTypes = [typeof(ExecuteCode), typeof(DescribeApi)];
+
+    private bool Allowed => policy?.ExecuteCodeAllowed ?? true;
 
     /// <inheritdoc />
     public bool Enabled => registry.GetGroup(Group).Count > 0;
@@ -43,6 +46,7 @@ internal sealed class ScriptingSwitch(CommandRegistry registry, IConfiguration c
             return;
         }
 
+        OrganizationPolicy.Require(Allowed, "AI clients to run any C#");
         if (Enabled)
         {
             return;
@@ -63,7 +67,7 @@ internal sealed class ScriptingSwitch(CommandRegistry registry, IConfiguration c
     /// <inheritdoc />
     public Task StartAsync(CancellationToken cancellationToken)
     {
-        SetEnabled(configuration.GetValue<bool?>(ScriptingRegistration.EnabledKey) ?? environment.IsDevelopment());
+        SetEnabled(Allowed && (configuration.GetValue<bool?>(ScriptingRegistration.EnabledKey) ?? environment.IsDevelopment()));
         return Task.CompletedTask;
     }
 

@@ -89,6 +89,17 @@ namespace AnalyseTool.Sdk
         public string RawJson { get; }
     }
 
+    // A TYPED command (SDK 1.4+) — start with this one. The host reads the payload into TRequest (no payload:
+    // its members have their defaults), and takes the JSON schemas of the MCP tool from the two types.
+    public abstract class RevitTask<TRequest, TResult> : IRevitTask where TRequest : class
+    {
+        protected abstract Task<TResult> ExecuteAsync(TRequest request, IRevitContext revitContext, CancellationToken cancellationToken);
+    }
+    public abstract class RevitTask<TResult> : IRevitTask        // a command without input
+    {
+        protected abstract Task<TResult> ExecuteAsync(IRevitContext revitContext, CancellationToken cancellationToken);
+    }
+
     // Optional metadata. Without a name argument the wire name = the class name.
     [AttributeUsage(AttributeTargets.Class)]
     public sealed class RevitCommandAttribute : Attribute
@@ -99,8 +110,8 @@ namespace AnalyseTool.Sdk
         public string? Description { get; set; }   // shown to humans + AI (MCP)
         public bool    ReadOnly   { get; set; }    // command only reads the model
         public bool    Destructive{ get; set; }    // command may modify/delete
-        public Type?   InputType  { get; set; }    // generates the JSON input schema
-        public Type?   OutputType{ get; set; }     // SDK 1.2+: schema of what the command RETURNS
+        public Type?   InputType  { get; set; }    // JSON input schema — only for a plain IRevitTask
+        public Type?   OutputType{ get; set; }     // JSON result schema — only for a plain IRevitTask
         public bool    HiddenFromMcp { get; set; } // callable from JS, hidden from the AI tool list
     }
 
@@ -150,19 +161,21 @@ using AnalyseTool.Sdk;
 namespace Acme.Doors
 {
     [RevitCommand(Description = "Returns the number of doors in the active document.", ReadOnly = true)]
-    public sealed class CountDoors : IRevitTask
+    public sealed class CountDoors : RevitTask<DoorCount>
     {
-        public Task<object?> ExecuteAsync(IRevitContext revitContext, CancellationToken cancellationToken) =>
-            revitContext.RunInRevitAsync<object?>(app =>
+        protected override Task<DoorCount> ExecuteAsync(IRevitContext revitContext, CancellationToken cancellationToken) =>
+            revitContext.RunInRevitAsync(app =>
             {
                 var doc = app.ActiveUIDocument?.Document;
                 int count = new Autodesk.Revit.DB.FilteredElementCollector(doc)
                     .OfCategory(Autodesk.Revit.DB.BuiltInCategory.OST_Doors)
                     .WhereElementIsNotElementType()
                     .GetElementCount();
-                return new { count };
+                return new DoorCount(count);
             });
     }
+
+    public sealed record DoorCount(int Count);   // the page reads result.Count
 }
 ```
 
@@ -170,13 +183,12 @@ namespace Acme.Doors
 
 ```csharp
 [RevitCommand(Description = "Sets the Comments parameter on the given elements.",
-              Destructive = true, InputType = typeof(Args))]
-public sealed class SetComment : IRevitTask
+              Destructive = true)]
+public sealed class SetComment : RevitTask<SetComment.Args, SetComment.Result>
 {
-    public Task<object?> ExecuteAsync(IRevitContext revitContext, CancellationToken cancellationToken)
+    protected override Task<Result> ExecuteAsync(Args args, IRevitContext revitContext, CancellationToken cancellationToken)
     {
-        var args = revitContext.Payload.As<Args>()!;                      // read the payload
-        return revitContext.RunInRevitAsync<object?>(app =>
+        return revitContext.RunInRevitAsync(app =>
         {
             var doc = app.ActiveUIDocument.Document;
             using var t = new Autodesk.Revit.DB.Transaction(doc, "Acme: set comments");
@@ -188,11 +200,14 @@ public sealed class SetComment : IRevitTask
                   ?.Set(args.Comment);
             }
             t.Commit();
-            return new { updated = args.ElementIds.Count };
+            return new Result(args.ElementIds.Count);
         });
     }
 
-    internal sealed record Args
+    public sealed record Result(int Updated);
+
+    // public: a base class cannot name a type less accessible than the command
+    public sealed record Args
     {
         [System.ComponentModel.Description("Element ids to update.")]
         public List<long> ElementIds { get; set; } = new();
@@ -407,7 +422,7 @@ shipped inside packages during restore, so the SDK package cannot add them for y
   <ItemGroup>
     <!-- Exact version, never a range: a pinned package is the reason your build cannot be
          broken by someone else's release. -->
-    <PackageReference Include="AnalyseTool.Sdk" Version="1.3.0">
+    <PackageReference Include="AnalyseTool.Sdk" Version="1.4.0">
       <ExcludeAssets>runtime</ExcludeAssets>
     </PackageReference>
     <PackageReference Include="Nice3point.Revit.Api.RevitAPI" Version="$(RevitVersion).*">
@@ -498,8 +513,7 @@ An extension of `plugin.json` keeps its C# in `src\` instead (and `"build": "hos
   the tab. The build is cached by a hash of the sources, so a start of Revit with unchanged code compiles nothing.
 - **A compile error keeps the last good build running** and is reported with file, line and column
   (the «!» on the tile in the pane, `BuildExtension` / `GetExtensions` over MCP).
-- **Full classes only**: one or more `IRevitTask` classes (as in §2), with their command names, `InputType` /
-  `OutputType` and metadata — what «New button» creates. A file of bare statements is not a command (it does not
+- **Full classes only**: one or more `RevitTask<…>` classes (as in §2), with their command names and metadata — what «New button» creates. A file of bare statements is not a command (it does not
   compile); for a throwaway snippet use `ExecuteCode` over MCP instead.
 
 ---
@@ -521,7 +535,7 @@ const { extensions } = await window.AT.invoke("GetExtensions");
   `SheetListResult { string Title; List<SheetInfo> Sheets }` arrives as `{ "Title": …, "Sheets": [ { "Number": … } ] }`,
   an anonymous `new { title, count }` as `{ "title": …, "count": … }`. Read them in the page with exactly those names
   (`result.Sheets.map(…)`) — `result.sheets` is `undefined`. The payload you SEND is matched without regard to case.
-  Prefer a named result class with `OutputType` (§8) and read its PascalCase names.
+  Prefer a named result class (§8) and read its PascalCase names.
 - Built with a framework: set Vite `base: "./"` (relative assets) and ship `dist` next to `plugin.json`.
 
 ### Your page is a separate application
@@ -647,7 +661,8 @@ A tab is shared by pushing its folders to a public GitHub repository:
 - An update that does not compile keeps the last good build running. A button whose id the colleague has already is skipped.
 - Never push a password or a key: the repository is public. Private repositories do not work yet.
 - **For an agent**: the commands behind this are not over MCP — adding someone's code is the user's decision. An extension of
-  zone `GitHub` is read-only (`extension_managed`): offer a copy in a tab of the user instead.
+  zone `GitHub` or `Company` is read-only (`extension_managed`): offer a copy in a tab of the user instead. `managed_by_policy`
+  means the organization forbids it: say so, do not look for a way around.
 
 ### 7.1 Publish (optional)
 
@@ -747,13 +762,15 @@ Connected over MCP you run the whole loop yourself — AnalyseTool exposes it as
 - **ALWAYS** set `<EnableDynamicLoading>true</EnableDynamicLoading>` in the project of a DLL extension that uses any
   NuGet package (§4.3) — else its dependencies are not in `<year>\` and the command fails in Revit.
 - **ALWAYS** touch the Revit model only inside `RunInRevitAsync`. Open transactions there.
-- **ALWAYS** use a lean input record for `InputType` (only the fields the caller sends) and put a
+- **ALWAYS** derive a new command from `RevitTask<TRequest, TResult>` or `RevitTask<TResult>` (SDK 1.4+). A plain
+  `IRevitTask` still works, with `InputType` and `OutputType` in `[RevitCommand]`; do not rewrite one that works. A folder
+  shared with colleagues needs the same or a newer AnalyseTool there: an older one reports that `RevitTask` is unknown.
+- **ALWAYS** use a lean input record (only the fields the caller sends) and put a
   `[System.ComponentModel.Description("…")]` on each field. Do **not** reuse rich/nested domain models —
   the generated schema balloons.
-- **ALWAYS** declare `OutputType` too (SDK 1.2+). A command that declares neither is callable but
-  opaque over MCP — free-form arguments, free-form answer — so it cannot be chained and its payload
-  cannot be checked. If `ExecuteAsync` returns an anonymous object, promote it to a named record
-  first: that refactor IS the work, the attribute is the easy half.
+- **ALWAYS** return a named record or class, not an anonymous object or `object`: an AI client sees its schema, so it
+  knows what comes back. The schema has the names and enum values as they are written (an enum is a number unless it
+  has `[JsonConverter(typeof(StringEnumConverter))]`).
 - **NEVER** ship copies of `AnalyseTool.Sdk` / Revit API / `Newtonsoft.Json` in the extension output.
 - **NEVER** touch the WebView, sockets, or threads from a command — return a serializable object.
 - **Category names are language-specific.** On a German Revit a wall's category is `"Wände"`, not
@@ -771,7 +788,7 @@ Connected over MCP you run the whole loop yourself — AnalyseTool exposes it as
 AnalyseTool has **no AI of its own**. The AI is the client the user connects over MCP (Claude,
 Cursor…), and it reaches Revit through the commands — built-in and from extensions. So an extension
 does not need a model picker or AI settings: make its commands well-described (`Description`,
-`InputType`, `OutputType`) and the connected assistant can use them.
+typed input and result) and the connected assistant can use them.
 
 If your own C# command calls an AI or any HTTP service itself, take what it needs (endpoint, key,
 model) in the payload or from your own settings file, and run the call **outside** `RunInRevitAsync`
@@ -784,9 +801,9 @@ model) in the payload or from your own settings file, and run the call **outside
 - [ ] A button folder `<Tab>.tab\<Panel>.panel\<Name>.pushbutton\` with `bundle.json` and its `*.cs` (§1.1, §5); a C# project only when §4.1 says so.
 - [ ] A DLL extension: `plugin.json` with `id`, `"build": "author"`, `entryAssembly`, `ui.tab` (§4.2).
 - [ ] Its csproj builds into `<extension>\<year>\`, derives its TFM from `RevitVersion`, has `EnableDynamicLoading` when it uses NuGet packages, and ships no copy of the Sdk, the Revit API or Newtonsoft (§4.3).
-- [ ] C#: one or more `IRevitTask` classes; model access only in `RunInRevitAsync`.
-- [ ] `[RevitCommand]` with a clear `Description`; `ReadOnly`/`Destructive` set correctly; `InputType`
-      for commands that take arguments; `OutputType` for what they return (SDK 1.2+).
+- [ ] C#: one or more `RevitTask<…>` classes; model access only in `RunInRevitAsync`.
+- [ ] `[RevitCommand]` with a clear `Description`; `ReadOnly`/`Destructive` set correctly; a
+      `[Description]` on every input field.
 - [ ] UI: `index.html` calling `window.AT.invoke(...)`; `base: "./"` if framework-built.
 - [ ] Tell the user where the folder is; a saved file reloads by itself, and the button appears without a restart.
 
@@ -884,7 +901,8 @@ Realistic display style does not show the highlight: Shaded, Consistent Colors o
   first. The status stays `failed` for all three: read `severity` from `GetModelTests` when you report a run.
 - **Keep `Define` cheap**: it runs at every load and has no model. Collect in the lambdas.
 
-Over MCP: `CreateModelTestSuite { name }` (a folder `<id>.tests` with an example suite), `GetModelTests`, `RunModelTests { suite?,
+Over MCP: `CreateModelTestSuite { name, template? }` (a folder `<id>.tests` with an example suite; `template: "DocumentHealth"` gives
+the usual checks of a model — warnings, imports, rooms, unused types, views, sheets, links — to change), `GetModelTests`, `RunModelTests { suite?,
 tests?, trait?, elementIds?, includeSlow? }`, `GetModelTestResults`, `FixModelTestCases { testId, keys? }`,
 `AcceptModelTestFailures { testId, keys?, remove? }`. A good loop: write the test, run it, read what failed, refine
 the rule or offer the repair — then save a version.

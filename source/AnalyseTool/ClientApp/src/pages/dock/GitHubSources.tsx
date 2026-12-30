@@ -4,6 +4,7 @@ import { bridge } from "revit-bridge";
 import { appCommands } from "../../api/app";
 import { extensionCommands, type GitHubPreview, type GitHubSource, type SharedFolder } from "../../api/extensions";
 import type { PaneFolder } from "../../api/pane";
+import { ManagedNote, usePolicy } from "../../revit/policy";
 import { messageOf, SHEET_FORM, useActions } from "./Actions";
 
 /** The repositories whose buttons are installed. The host asks GitHub for updates at most once a day; the pane asks the host once an hour. */
@@ -43,6 +44,7 @@ const ownerOf = (repository: string) => repository.split("/")[0];
 export function GitHubSection() {
   const actions = useActions();
   const client = useQueryClient();
+  const policy = usePolicy();
   const refresh = useRefresh();
   const sources = useGitHubSources();
   const update = useUpdateSource();
@@ -108,8 +110,15 @@ export function GitHubSection() {
           </li>
         ))}
       </ul>
-      <button onClick={() => actions.openSheet("Buttons from GitHub", <AddSourceForm />, "Look")}>Add from GitHub…</button>
-      {!!sources.data?.length && (
+      {policy.gitHubButtons ? (
+        <>
+          <button onClick={() => actions.openSheet("Buttons from GitHub", <AddSourceForm />, "Look")}>Add from GitHub…</button>
+          {policy.gitHubAuthors.length > 0 && <ManagedNote>Only from {policy.gitHubAuthors.join(", ")}.</ManagedNote>}
+        </>
+      ) : (
+        <ManagedNote>Buttons from GitHub are turned off.</ManagedNote>
+      )}
+      {policy.gitHubButtons && !!sources.data?.length && (
         <button className="text-button" disabled={check.isPending} onClick={() => check.mutate()}>
           {check.isPending ? "Checking…" : "Check for updates"}
         </button>

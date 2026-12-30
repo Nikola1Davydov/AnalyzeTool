@@ -1,6 +1,8 @@
 using System.IO;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using AnalyseTool.Hosting.Commands;
+using AnalyseTool.Hosting.Policy;
 
 namespace AnalyseTool.Extensions.Storage;
 
@@ -14,7 +16,20 @@ public enum ExtensionZone
     Dev,
 
     /// <summary>Shared on GitHub (<c>extensions-github</c>): they only run here, the author changes them and an update replaces them.</summary>
-    GitHub
+    GitHub,
+
+    /// <summary>A folder of the organization, set by IT (<c>CompanyFolders</c>): its buttons only run here, and nothing is written there.</summary>
+    Company
+}
+
+/// <summary>What the user may do in a zone.</summary>
+public static class ExtensionZones
+{
+    /// <summary>Whether the buttons of a zone only run here: someone else changes them.</summary>
+    public static bool IsReadOnly(this ExtensionZone zone)
+    {
+        return zone is ExtensionZone.GitHub or ExtensionZone.Company;
+    }
 }
 
 /// <summary>A folder that holds extension folders.</summary>
@@ -36,8 +51,17 @@ public sealed record ExtensionRoot(string Path, ExtensionZone Zone, bool IsDefau
 ///         <item><c>extensions-state.json</c> — disabled extensions and the versions extensions are pinned to.</item>
 ///     </list>
 /// </remarks>
-public sealed class ExtensionPaths(string profileRoot)
+public sealed class ExtensionPaths(string profileRoot, OrganizationPolicy? policy = null)
 {
+    /// <summary>Gets the rules of the organization: they decide which folders count.</summary>
+    public OrganizationPolicy Policy { get; } = policy ?? OrganizationPolicy.None;
+
+    /// <summary>
+    ///     Gets the folder of the builds of the organization's buttons, one folder per button: its own folder may be a
+    ///     read-only share.
+    /// </summary>
+    public string CompanyBuildsRoot => Path.Combine(ProfileRoot, "company-builds");
+
     /// <summary>Gets the profile folder: <c>%LOCALAPPDATA%\AnalyseTool</c>, a temp folder in tests.</summary>
     public string ProfileRoot { get; } = profileRoot;
 
@@ -63,9 +87,10 @@ public sealed class ExtensionPaths(string profileRoot)
     public string StateFile => Path.Combine(ProfileRoot, "extensions-state.json");
 
     /// <summary>Returns the paths of the profile of the current user.</summary>
-    public static ExtensionPaths ForCurrentUser()
+    /// <param name="policy">The rules of the organization.</param>
+    public static ExtensionPaths ForCurrentUser(OrganizationPolicy? policy = null)
     {
-        return new ExtensionPaths(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AnalyseTool"));
+        return new ExtensionPaths(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AnalyseTool"), policy);
     }
 
     /// <summary>The repository (<c>owner/repo</c>) a folder was installed from; <see langword="null" /> for a folder outside <see cref="GitHubRoot" />.</summary>
@@ -83,16 +108,21 @@ public sealed class ExtensionPaths(string profileRoot)
         return dot > 0 ? $"{folder[..dot]}/{folder[(dot + 1)..]}" : null;
     }
 
-    /// <summary>Gets every root: the two built-in ones first, then the user's, then the repositories — of two extensions with one id the first wins, so the user's own.</summary>
+    /// <summary>
+    ///     Gets every root: the organization's first, then the two built-in ones, the user's and the repositories — of two
+    ///     extensions with one id the first wins. What the rules of the organization forbid is no root: it stays on disk and
+    ///     does not load.
+    /// </summary>
     public IReadOnlyList<ExtensionRoot> GetRoots()
     {
-        var roots = new List<ExtensionRoot>
+        var roots = Policy.CompanyFolders.Select(path => new ExtensionRoot(path, ExtensionZone.Company, true)).ToList();
+        if (Policy.OwnButtonsAllowed)
         {
-            new(ManagedRoot, ExtensionZone.Managed, true),
-            new(DevRoot, ExtensionZone.Dev, true)
-        };
+            roots.Add(new ExtensionRoot(ManagedRoot, ExtensionZone.Managed, true));
+            roots.Add(new ExtensionRoot(DevRoot, ExtensionZone.Dev, true));
+        }
 
-        foreach (var path in ReadSources().Paths)
+        foreach (var path in Policy.OwnButtonsAllowed ? ReadSources().Paths : [])
         {
             if (!roots.Any(root => SamePath(root.Path, path)))
             {
@@ -103,8 +133,9 @@ public sealed class ExtensionPaths(string profileRoot)
         foreach (var source in (JsonFile.Read(GitHubSourcesFile) as JsonObject)?["sources"] as JsonArray ?? [])
         {
             // The file can be edited by hand: only a plain folder name counts
-            var folder = ((source as JsonObject)?["repository"] as JsonValue)?.TryGetValue<string>(out var repository) == true ? repository.Replace('/', '.') : "";
-            if (folder.Length > 0 && !folder.StartsWith('.') && folder.IndexOfAny(['\\', ':']) < 0)
+            var repository = ((source as JsonObject)?["repository"] as JsonValue)?.TryGetValue<string>(out var text) == true ? text : "";
+            var folder = repository.Replace('/', '.');
+            if (folder.Length > 0 && Policy.AllowsRepository(repository) && !folder.StartsWith('.') && folder.IndexOfAny(['\\', ':']) < 0)
             {
                 roots.Add(new ExtensionRoot(Path.Combine(GitHubRoot, folder), ExtensionZone.GitHub, true));
             }
@@ -125,9 +156,17 @@ public sealed class ExtensionPaths(string profileRoot)
         }
     }
 
+    /// <summary>Stops a command that would give the user a button of their own when the organization does not allow it.</summary>
+    /// <exception cref="CommandException"><see cref="CommandErrorCodes.ManagedByPolicy" />.</exception>
+    public void RequireOwnButtons()
+    {
+        OrganizationPolicy.Require(Policy.OwnButtonsAllowed, "buttons of your own");
+    }
+
     /// <summary>Adds a folder of extensions; returns its full path.</summary>
     public string AddRoot(string path)
     {
+        RequireOwnButtons();
         var full = Path.GetFullPath(path.Trim());
         if (SamePath(full, DevRoot) || SamePath(full, ManagedRoot) || SamePath(full, GitHubRoot) || RepositoryOf(full) is not null)
         {
@@ -173,7 +212,7 @@ public sealed class ExtensionPaths(string profileRoot)
 
         if (root.Zone != ExtensionZone.Dev)
         {
-            return "Installed packages and buttons from GitHub are not yours to change: an update would overwrite anything created there.";
+            return "This folder is not yours to change: packages, buttons from GitHub and the folders of your organization are changed by whoever makes them.";
         }
 
         var sources = ReadSources();

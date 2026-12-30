@@ -1,5 +1,14 @@
 # Changelog
 
+## [Unreleased]
+
+- 🧱 **Hatches**: a new button in the AnalyseTool folder makes fill patterns — from angle, spacing and dashes, drawn by hand in the preview where every line repeats at once, from the lines selected in Revit, or from a `.pat` file. Drafting or model; a hatch of the same name is replaced only after a question. AI clients can create them too.
+- 🩺 **Document health**: one tap on the Tests tab gives you 17 ready checks of a model — warnings, CAD imports, in-place families, unplaced rooms, unused and duplicate types, views off sheets, empty sheets, links, file size. It is a folder of your own: change a limit or drop a check in its C#.
+- 🧩 **Typed commands (Sdk 1.4)**: a command derives from `RevitTask<TRequest, TResult>` and gets its input ready to use; the schemas for AI clients come from the two types. New buttons start this way, existing commands keep working.
+- 🩹 **The result schema of your commands says what really comes back**: it promised camelCase names and enum texts while the answer has the C# names and numbers, so a strict AI client could reject the answer.
+- 🏢 **Rules for an organization**: IT sets them once by group policy or Intune, with the template `Policies\AnalyseTool.admx` next to the add-in — whether AI clients may connect and run any C#, whether users may have buttons of their own, whether and from whom buttons come from GitHub, and whether AnalyseTool looks for new versions. A locked setting says «Managed by your organization». Without rules everything stays as it was.
+- 📁 **Buttons of the organization**: folders IT names, usually on a network share, whose buttons every user gets. They only run; AnalyseTool never writes there.
+
 ## [2.2.0] / 2026-12-30
 
 - 🤝 **Buttons from GitHub**: profile › Packages and GitHub › **Add from GitHub…** takes the link to a public repository of tabs (or a branch or a folder of it), shows which buttons come and, once you trust the author, installs them — no git, no account. They only run here, their author changes them; when the repository has something newer, a dot on your initials and an **Update** button say so. The preview names what would not run: a DLL without a build for this Revit, a page that is not in the repository.

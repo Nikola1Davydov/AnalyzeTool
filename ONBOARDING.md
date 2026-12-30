@@ -276,7 +276,7 @@ A minimal extension `.csproj`:
     <!-- Compile-only on purpose (see the type-identity note below): the host owns these DLLs. -->
     <!-- Exact version, never a range: pinning is what keeps someone else's release from
          changing a build of yours that already works. -->
-    <PackageReference Include="AnalyseTool.Sdk" Version="1.3.0">
+    <PackageReference Include="AnalyseTool.Sdk" Version="1.4.0">
       <ExcludeAssets>runtime</ExcludeAssets>
     </PackageReference>
     <PackageReference Include="Nice3point.Revit.Api.RevitAPI" Version="$(RevitVersion).*">
@@ -368,7 +368,26 @@ The shared props (`src/AnalyseTool.Sdk/build/AnalyseTool.Extension.props`) give 
 
 ### 4.2 The command contract
 
-Implement `AnalyseTool.Sdk.IRevitTask`:
+Derive from `RevitTask<TRequest, TResult>`, or from `RevitTask<TResult>` when the caller sends nothing (**SDK 1.4+**):
+
+```csharp
+[RevitCommand(Description = "Counts the elements of a category in the active document.", ReadOnly = true)]
+public sealed class CountElements : RevitTask<CountElements.Request, CountElements.Result>
+{
+    protected override Task<Result> ExecuteAsync(Request request, IRevitContext revitContext, CancellationToken cancellationToken) =>
+        revitContext.RunInRevitAsync(app => { /* ... */ return new Result(count); });
+
+    public sealed record Request { public string Category { get; set; } = "OST_Walls"; }
+    public sealed record Result(int Count);
+}
+```
+
+The host reads the payload into the request (without a payload its members have their defaults) and publishes the JSON
+schemas of both types to AI clients. The request and the result must be as accessible as the command: `public` for a
+`public` command.
+
+Underneath is `AnalyseTool.Sdk.IRevitTask`. Implement it yourself when the payload has no fixed shape; commands written
+for it keep working:
 
 ```csharp
 namespace AnalyseTool.Sdk
@@ -479,26 +498,25 @@ So the sample is called as `AT.invoke("acme.sample.Hello")`.
 
 ### 4.5 Command metadata (powers MCP)
 
-`[RevitCommand]` carries everything MCP needs to make your command usable by an AI. You still read
-the payload yourself with `revitContext.Payload.As<T>()`; you just *declare the input type* so the host can
-publish a JSON schema for it.
+`[RevitCommand]` carries what MCP needs to make your command usable by an AI. The input and output schemas come from
+the types of `RevitTask<TRequest, TResult>`; put a `[Description]` on every field of the request.
 
 ```csharp
 using System.ComponentModel; // for [Description]
 
 [RevitCommand("SetWallComment",
     Description = "Sets the Comments parameter on the given walls. Modifies the model.",
-    Destructive = true,                          // -> MCP destructiveHint
-    InputType = typeof(SetWallComment.Args))]    // -> generates the tool's input schema
-public sealed class SetWallComment : IRevitTask
+    Destructive = true)]                         // -> MCP destructiveHint
+public sealed class SetWallComment : RevitTask<SetWallComment.Args, SetWallComment.Result>
 {
-    public Task<object?> ExecuteAsync(IRevitContext revitContext, CancellationToken cancellationToken)
+    protected override Task<Result> ExecuteAsync(Args args, IRevitContext revitContext, CancellationToken cancellationToken)
     {
-        Args? args = revitContext.Payload.As<Args>();     // deserialize as usual
-        return revitContext.RunInRevitAsync<object?>(app => { /* ...use args.ElementIds / args.Comment... */ return null; });
+        return revitContext.RunInRevitAsync(app => { /* ...use args.ElementIds / args.Comment... */ return new Result(updated); });
     }
 
-    internal sealed record Args                  // must be at least `internal` (see note)
+    public sealed record Result(int Updated);
+
+    public sealed record Args
     {
         [Description("Element ids of the walls to update.")]   // -> per-field schema description
         public List<long> ElementIds { get; set; } = new();
@@ -514,18 +532,17 @@ public sealed class SetWallComment : IRevitTask
 | `Description` | MCP tool description + appears to JS callers. Be specific: what it does, when, what it returns. |
 | `ReadOnly = true` | Marks the tool `readOnlyHint` — clients treat it as safe. Use for `Get*`/query commands. |
 | `Destructive = true` | Marks the tool `destructiveHint` — clients may warn/confirm. Use for writes/deletes. |
-| `InputType = typeof(T)` | The host generates the tool's JSON **input schema** from `T`, so an AI knows which arguments to send. Omit for no-argument commands. |
-| `OutputType = typeof(T)` | **SDK 1.2+.** The counterpart: the host generates the **output schema** from `T`, so a caller knows what comes back instead of inferring it from the description — and two commands can be checked for compatibility before being chained. If `ExecuteAsync` returns an anonymous object, promote it to a named record first. |
+| `InputType = typeof(T)` | Only for a plain `IRevitTask`. The host generates the tool's JSON **input schema** from `T`, so an AI knows which arguments to send. Omit for no-argument commands. |
+| `OutputType = typeof(T)` | Only for a plain `IRevitTask`, **SDK 1.2+.** The counterpart: the host generates the **output schema** from `T`, so a caller knows what comes back instead of inferring it from the description — and two commands can be checked for compatibility before being chained. If `ExecuteAsync` returns an anonymous object, promote it to a named record first. |
 | `HiddenFromMcp = true` | Keeps the command callable from JS but **hides it from the AI's tool list**. Use for plugin-management or UI-only commands. Default: exposed. |
 
 Notes:
 - The types passed to `InputType` / `OutputType` must be at least `internal` (so `typeof(...)` in the
   attribute can reference it) — a `private` nested type won't compile there. No-argument commands omit
   `InputType`.
-- **Spell the JSON names out** on an output type: `[JsonProperty("id")]`. Results are serialized by
-  Newtonsoft, which writes the declared property names, while the published schema is generated with
-  camelCase — so a DTO without them goes out as `{"Id":…}` while its own schema promises `{"id":…}`.
-  An output schema that misnames what it describes is worse than none.
+- **The names of a result are the C# names, as written**, in the answer and in the published schema: `Id` goes out as
+  `{"Id":…}`. For other names use `[JsonProperty("id")]`. An enum goes out as a number unless it has
+  `[JsonConverter(typeof(StringEnumConverter))]`. The input is matched without regard to case, enums by name or number.
 - **Use a LEAN input type** — only the fields the caller actually sends. Don't reuse rich
   domain/output models (ones with Revit-type properties or deep nesting): the generated schema
   balloons (and gets truncated by a size cap). Define a small purpose-built record per command.
@@ -568,6 +585,9 @@ whose folder name ends in **`.tests`** (`bep-project-x.tests\src\*.cs`; «New fo
 makes one) — suites anywhere else do not load. Implement `AnalyseTool.Sdk.Testing.IModelTestSuite` in a
 public class with a parameterless constructor: AnalyseTool finds every such class when the folder loads,
 calls `Define` once, and runs the declared tests from the Tests tab of the pane or over MCP.
+
+«Document health» on the Tests tab makes a folder with 17 ready checks — warnings, CAD imports, in-place families,
+rooms, unused and duplicate types, views, sheets, links, file size. It is yours: change the limits, remove a check.
 
 ```csharp
 using AnalyseTool.Sdk.Testing;
@@ -831,7 +851,7 @@ AnalyseTool 2.0 serves MCP **inside Revit** over Streamable HTTP — no separate
 - **The tool list follows your extensions.** When an extension is added, changed or removed, AnalyseTool
   sends `tools/list_changed` and the client asks again.
 - To make a command *useful* to an AI, give it a `Description`, mark it `ReadOnly`/`Destructive`, and declare
-  `InputType = typeof(Args)` **and** `OutputType = typeof(Result)` (§4.5) — they become the tool's description,
+  a typed request and result (`RevitTask<Args, Result>`, §4.5) — they become the tool's description,
   safety hints and schemas.
 
 ### 9.1 The other direction — letting the AI build with you
@@ -967,6 +987,38 @@ Two traps worth knowing before your first release:
 
 ---
 
+## 11. For administrators: rules for an organization
+
+Copy `Policies\AnalyseTool.admx` and `Policies\en-US\AnalyseTool.adml` from the folder of the add-in into the central store
+(`\\<domain>\SYSVOL\<domain>\Policies\PolicyDefinitions`), or import them in Intune (*Devices › Configuration › Import ADMX*).
+The rules are under **AnalyseTool**, for the computer and for the user; the one for the computer wins. They end up in
+`HKLM` or `HKCU\SOFTWARE\Policies\AnalyseTool`, which a script can write too:
+
+| Name | Type | What it does |
+| --- | --- | --- |
+| `AiClientsAllowed` | DWORD | `0`: no AI client can connect (MCP) |
+| `ExecuteCodeAllowed` | DWORD | `0`: AI clients cannot run any C# (`ExecuteCode`) |
+| `OwnButtonsAllowed` | DWORD | `0`: buttons, folders and packages of the user do not load, and none can be made or installed; the files stay |
+| `GitHubButtonsAllowed` | DWORD | `0`: no buttons from GitHub |
+| `GitHubAuthors` | subkey, strings `1`, `2`, … | only from these: `owner` or `owner/repository` |
+| `CompanyFolders` | subkey, strings `1`, `2`, … | folders of buttons every user gets: full paths, `%ProgramData%` and the like work |
+| `UpdateCheckAllowed` | DWORD | `0`: AnalyseTool does not ask GitHub for new versions |
+
+```
+reg add "HKLM\SOFTWARE\Policies\AnalyseTool" /v AiClientsAllowed /t REG_DWORD /d 0
+reg add "HKLM\SOFTWARE\Policies\AnalyseTool\CompanyFolders" /v 1 /t REG_SZ /d "\\server\bim\buttons"
+```
+
+- **A rule only forbids.** `1`, or no rule, leaves the choice to the user: nothing is turned on for them.
+- **Read when Revit starts.** A changed rule needs a restart of Revit.
+- **Buttons of the organization** have the layout of §2. They only run: the user cannot change or remove them, and one of the
+  user with the same id does not load. AnalyseTool never writes to the folder; the builds go to the profile of the user.
+  Who can write there runs code in Revit of everyone, so keep that to a few people.
+- **To keep AI from running code at all**, forbid `ExecuteCode` **and** buttons of the user: an AI client can write a button too.
+- **The rules guide, they do not protect** against someone who may change the files of AnalyseTool itself.
+
+---
+
 ## Reference: the SDK surface
 
 ```csharp
@@ -987,6 +1039,17 @@ public sealed class RevitPayload
 {
     public T?     As<T>();    // deserialize the incoming JSON payload
     public string RawJson { get; }
+}
+
+// Typed commands (SDK 1.4+, §4.2).
+public abstract class RevitTask<TRequest, TResult> : IRevitTask where TRequest : class
+{
+    protected abstract Task<TResult> ExecuteAsync(TRequest request, IRevitContext revitContext, CancellationToken cancellationToken);
+}
+
+public abstract class RevitTask<TResult> : IRevitTask
+{
+    protected abstract Task<TResult> ExecuteAsync(IRevitContext revitContext, CancellationToken cancellationToken);
 }
 
 // Optional metadata. Without a name argument the wire name is the class name.

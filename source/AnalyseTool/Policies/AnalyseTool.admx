@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The rules of AnalyseTool for an organization (group policy, Intune). The names are PolicyNames in
+  AnalyseTool.Hosting/Policy/OrganizationPolicy.cs: a test compares them.
+-->
+<policyDefinitions xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" revision="1.0" schemaVersion="1.0" xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
+  <policyNamespaces>
+    <target prefix="analysetool" namespace="AnalyseTool.Policies"/>
+  </policyNamespaces>
+  <resources minRequiredRevision="1.0"/>
+  <supportedOn>
+    <definitions>
+      <definition name="SUPPORTED_2_3" displayName="$(string.SUPPORTED_2_3)"/>
+    </definitions>
+  </supportedOn>
+  <categories>
+    <category name="AnalyseTool" displayName="$(string.AnalyseTool)"/>
+  </categories>
+  <policies>
+    <policy name="AiClientsAllowed" class="Both" displayName="$(string.AiClientsAllowed)" explainText="$(string.AiClientsAllowed_Explain)" key="SOFTWARE\Policies\AnalyseTool" valueName="AiClientsAllowed">
+      <parentCategory ref="AnalyseTool"/>
+      <supportedOn ref="SUPPORTED_2_3"/>
+      <enabledValue>
+        <decimal value="1"/>
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0"/>
+      </disabledValue>
+    </policy>
+    <policy name="ExecuteCodeAllowed" class="Both" displayName="$(string.ExecuteCodeAllowed)" explainText="$(string.ExecuteCodeAllowed_Explain)" key="SOFTWARE\Policies\AnalyseTool" valueName="ExecuteCodeAllowed">
+      <parentCategory ref="AnalyseTool"/>
+      <supportedOn ref="SUPPORTED_2_3"/>
+      <enabledValue>
+        <decimal value="1"/>
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0"/>
+      </disabledValue>
+    </policy>
+    <policy name="OwnButtonsAllowed" class="Both" displayName="$(string.OwnButtonsAllowed)" explainText="$(string.OwnButtonsAllowed_Explain)" key="SOFTWARE\Policies\AnalyseTool" valueName="OwnButtonsAllowed">
+      <parentCategory ref="AnalyseTool"/>
+      <supportedOn ref="SUPPORTED_2_3"/>
+      <enabledValue>
+        <decimal value="1"/>
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0"/>
+      </disabledValue>
+    </policy>
+    <policy name="GitHubButtonsAllowed" class="Both" displayName="$(string.GitHubButtonsAllowed)" explainText="$(string.GitHubButtonsAllowed_Explain)" key="SOFTWARE\Policies\AnalyseTool" valueName="GitHubButtonsAllowed">
+      <parentCategory ref="AnalyseTool"/>
+      <supportedOn ref="SUPPORTED_2_3"/>
+      <enabledValue>
+        <decimal value="1"/>
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0"/>
+      </disabledValue>
+    </policy>
+    <policy name="UpdateCheckAllowed" class="Both" displayName="$(string.UpdateCheckAllowed)" explainText="$(string.UpdateCheckAllowed_Explain)" key="SOFTWARE\Policies\AnalyseTool" valueName="UpdateCheckAllowed">
+      <parentCategory ref="AnalyseTool"/>
+      <supportedOn ref="SUPPORTED_2_3"/>
+      <enabledValue>
+        <decimal value="1"/>
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0"/>
+      </disabledValue>
+    </policy>
+    <policy name="GitHubAuthors" class="Both" displayName="$(string.GitHubAuthors)" explainText="$(string.GitHubAuthors_Explain)" presentation="$(presentation.GitHubAuthors)" key="SOFTWARE\Policies\AnalyseTool">
+      <parentCategory ref="AnalyseTool"/>
+      <supportedOn ref="SUPPORTED_2_3"/>
+      <elements>
+        <list id="GitHubAuthors_List" key="SOFTWARE\Policies\AnalyseTool\GitHubAuthors" valuePrefix=""/>
+      </elements>
+    </policy>
+    <policy name="CompanyFolders" class="Both" displayName="$(string.CompanyFolders)" explainText="$(string.CompanyFolders_Explain)" presentation="$(presentation.CompanyFolders)" key="SOFTWARE\Policies\AnalyseTool">
+      <parentCategory ref="AnalyseTool"/>
+      <supportedOn ref="SUPPORTED_2_3"/>
+      <elements>
+        <list id="CompanyFolders_List" key="SOFTWARE\Policies\AnalyseTool\CompanyFolders" valuePrefix=""/>
+      </elements>
+    </policy>
+  </policies>
+</policyDefinitions>

@@ -9,6 +9,7 @@ import {
   type RemoveExtensionResult,
   extensionCommands,
 } from "../../api/extensions";
+import { ManagedNote, usePolicy } from "../../revit/policy";
 import { messageOf, useActions } from "./Actions";
 import { GitHubSection } from "./GitHubSources";
 import { TileIcon } from "./Tile";
@@ -49,6 +50,8 @@ export function PackagesScreen() {
     onError: (error) => actions.toast(messageOf(error), "error"),
   });
 
+  const policy = usePolicy();
+
   async function installPackage() {
     try {
       const path = await browseFile({ title: "Install a package", filter: "Extension package|*.zip" });
@@ -70,10 +73,11 @@ export function PackagesScreen() {
       <GitHubSection />
 
       <section className="link-section">
-        <button className="row-link" disabled={install.isPending} onClick={() => void installPackage()}>
+        <button className="row-link" disabled={install.isPending || !policy.ownButtons} onClick={() => void installPackage()}>
           <span>📦 {install.isPending ? "Installing…" : "Install a package…"}</span>
           <span className="chevron-right">›</span>
         </button>
+        {!policy.ownButtons && <ManagedNote>Packages cannot be installed.</ManagedNote>}
         <p className="muted small">A .zip of an extension someone shared. Its buttons come as a folder; every install is a version, so an update can be undone.</p>
       </section>
 

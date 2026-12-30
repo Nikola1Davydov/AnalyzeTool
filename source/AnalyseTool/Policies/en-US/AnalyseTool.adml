@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<policyDefinitionResources xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" revision="1.0" schemaVersion="1.0" xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
+  <displayName>AnalyseTool</displayName>
+  <description>The rules of AnalyseTool for Revit in an organization</description>
+  <resources>
+    <stringTable>
+      <string id="AnalyseTool">AnalyseTool</string>
+      <string id="SUPPORTED_2_3">AnalyseTool 2.3 or later. Read when Revit starts</string>
+      <string id="AiClientsAllowed">Allow AI clients (MCP)</string>
+      <string id="AiClientsAllowed_Explain">AI clients such as Claude Code, Codex or Cursor connect to Revit through AnalyseTool and call its commands.
+
+Enabled or not configured: the user decides (off by default).
+Disabled: no AI client can connect, and the user cannot turn it on.</string>
+      <string id="ExecuteCodeAllowed">Allow AI clients to run any C#</string>
+      <string id="ExecuteCodeAllowed_Explain">ExecuteCode: an AI client writes C# and AnalyseTool runs it in Revit with the rights of the user.
+
+Enabled or not configured: the user decides (off by default).
+Disabled: the command does not exist, and the user cannot turn it on.
+
+An AI client can still write a button of the user, whose code runs in Revit too. To rule that out, disable "Allow buttons of the user" as well.</string>
+      <string id="OwnButtonsAllowed">Allow buttons of the user</string>
+      <string id="OwnButtonsAllowed_Explain">Buttons and model tests the user creates, folders of buttons the user adds, and installed packages.
+
+Enabled or not configured: the user may have them.
+Disabled: they do not load, and none can be created or installed. Files that exist stay where they are and load again when this is allowed. The buttons of AnalyseTool, of the folders of the organization and, unless forbidden, from GitHub keep working.</string>
+      <string id="GitHubButtonsAllowed">Allow buttons from GitHub</string>
+      <string id="GitHubButtonsAllowed_Explain">Buttons someone shares in a public GitHub repository, which the user adds by its link.
+
+Enabled or not configured: the user may add them; "Allowed authors of buttons from GitHub" can limit from whom.
+Disabled: none can be added or updated, and those already added do not load.</string>
+      <string id="UpdateCheckAllowed">Allow the check for a new version</string>
+      <string id="UpdateCheckAllowed_Explain">AnalyseTool asks GitHub once a day for its latest release and tells the user about it. The request says nothing about the user or the models.
+
+Enabled or not configured: it asks.
+Disabled: it does not ask, and tells the user nothing about new versions.</string>
+      <string id="GitHubAuthors">Allowed authors of buttons from GitHub</string>
+      <string id="GitHubAuthors_Explain">The only authors (owner) or repositories (owner/repository) buttons from GitHub may come from, one per line, for example:
+
+our-company
+someone/revit-buttons
+
+Not configured, disabled or an empty list: from anyone, unless "Allow buttons from GitHub" is disabled.</string>
+      <string id="CompanyFolders">Folders of buttons of the organization</string>
+      <string id="CompanyFolders_Explain">Folders, usually on a network share, whose buttons every user gets: full paths, one per line, for example \\server\bim\buttons. Environment variables such as %ProgramData% work.
+
+The buttons only run: the user cannot change, move or remove them. AnalyseTool never writes to these folders; what it compiles goes to the profile of the user. A button of the organization wins over one of the user with the same id.
+
+Everyone who can write to the folder can run code in Revit of every user, so keep write access to a few.</string>
+    </stringTable>
+    <presentationTable>
+      <presentation id="GitHubAuthors">
+        <listBox refId="GitHubAuthors_List">Authors and repositories</listBox>
+      </presentation>
+      <presentation id="CompanyFolders">
+        <listBox refId="CompanyFolders_List">Folders</listBox>
+      </presentation>
+    </presentationTable>
+  </resources>
+</policyDefinitionResources>

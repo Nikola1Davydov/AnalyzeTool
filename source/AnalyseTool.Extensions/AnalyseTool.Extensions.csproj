@@ -41,6 +41,9 @@
     <ItemGroup>
         <None Include="Authoring\LLM.md" TargetPath="LLM.md" CopyToOutputDirectory="PreserveNewest"/>
         <EmbeddedResource Include="Authoring\LLM.md" LogicalName="AnalyseTool.Extensions.LLM.md" WithCulture="false"/>
+        <!-- C# a new folder of model tests starts with: compiled there by ExtensionCompiler (and by a test), not here -->
+        <Compile Remove="Authoring\Templates\**"/>
+        <EmbeddedResource Include="Authoring\Templates\DocumentHealth.cs" LogicalName="AnalyseTool.Extensions.DocumentHealth.cs" WithCulture="false"/>
     </ItemGroup>
 
 </Project>

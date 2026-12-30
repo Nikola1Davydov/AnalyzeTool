@@ -30,6 +30,7 @@ import { errorText, useNotify } from "../../components/notify";
 import { Page } from "../../components/Page";
 import { useAppAction } from "../../components/useAppAction";
 import { useAppQuery } from "../../revit/hooks";
+import { ManagedNote, usePolicy } from "../../revit/policy";
 import { navigate, useRoute } from "../../router";
 
 const ID_PATTERN = /^[A-Za-z0-9._-]+$/;
@@ -41,6 +42,15 @@ const ID_PATTERN = /^[A-Za-z0-9._-]+$/;
 export function NewExtensionPage() {
   const [created, setCreated] = useState<ExtensionSummary | null>(null);
   const [formKey, setFormKey] = useState(0);
+  const policy = usePolicy();
+
+  if (!policy.ownButtons) {
+    return (
+      <Page title="New button" back={{ label: "Extensions", path: "/extensions" }} narrow>
+        <ManagedNote>Buttons of your own are turned off.</ManagedNote>
+      </Page>
+    );
+  }
 
   return (
     <Page title="New button" back={{ label: "Extensions", path: "/extensions" }} narrow>

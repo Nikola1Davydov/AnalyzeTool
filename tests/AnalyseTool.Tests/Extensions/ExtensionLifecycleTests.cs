@@ -91,6 +91,69 @@ public sealed class ExtensionLifecycleTests
     }
 
     [Test]
+    public async Task Invoke_TypedCommand_ReadsTheRequest_AndItsSchemasSayWhatIsWritten()
+    {
+        using var environment = new ExtensionTestEnvironment();
+        await environment.Manager.CreatePluginFolderAsync("Echo", "echo", null, ExtensionTemplate.Command, null, null, CancellationToken.None);
+        var state = await environment.Manager.WriteFileAsync("echo", "src/Echo.cs", """
+            using AnalyseTool.Sdk;
+            using Newtonsoft.Json;
+            using Newtonsoft.Json.Converters;
+
+            [RevitCommand(Description = "Repeats.")]
+            public sealed class Repeat : RevitTask<Repeat.Request, Repeat.Result>
+            {
+                protected override Task<Result> ExecuteAsync(Request request, IRevitContext revitContext, CancellationToken cancellationToken) =>
+                    Task.FromResult(new Result { Text = string.Concat(Enumerable.Repeat(request.Text, request.Times)), Mode = request.Mode, Side = Side.Right });
+
+                public sealed class Request { public string Text { get; set; } = "a"; public int Times { get; set; } = 2; public Mode Mode { get; set; } [JsonProperty("other_name")] public string? Other { get; set; } }
+
+                public sealed class Result { public string Text { get; set; } = ""; public Mode Mode { get; set; } public Side Side { get; set; } [JsonProperty("id")] public int Number { get; set; } [JsonIgnore] public int Hidden { get; set; } }
+            }
+
+            public enum Mode { Slow, Fast }
+
+            [JsonConverter(typeof(StringEnumConverter))]
+            public enum Side { Left, Right }
+
+            public sealed class Hello : RevitTask<string>
+            {
+                protected override Task<string> ExecuteAsync(IRevitContext revitContext, CancellationToken cancellationToken) => Task.FromResult("hello");
+            }
+            """, CancellationToken.None);
+
+        var command = environment.Registry.Find("echo.Repeat")!;
+        var filled = await RunAsync("echo.Repeat", """{ "text": "b", "Times": 3, "mode": "Fast" }""");
+        var empty = await RunAsync("echo.Repeat", null);
+        var hello = await RunAsync("echo.Hello", null);
+        var input = command.Annotations!.InputSchema!.Value.GetProperty("properties");
+        var output = command.Annotations.OutputSchema!.Value.GetProperty("properties");
+
+        using (Assert.Multiple())
+        {
+            await Assert.That(state!.Errors).IsEmpty();
+            await Assert.That(filled.GetProperty("Text").GetString()).IsEqualTo("bbb");
+            await Assert.That(empty.GetProperty("Text").GetString()).IsEqualTo("aa");
+            await Assert.That(hello.GetString()).IsEqualTo("hello");
+            await Assert.That(input.EnumerateObject().Select(property => property.Name)).IsEquivalentTo(["text", "times", "mode", "other_name"]);
+            await Assert.That(input.GetProperty("mode").GetProperty("enum").GetArrayLength()).IsEqualTo(2);
+            // An MCP client checks the result against the schema: the same names, and enums as they are written
+            await Assert.That(output.EnumerateObject().Select(property => property.Name)).IsEquivalentTo(filled.EnumerateObject().Select(property => property.Name));
+            await Assert.That(output.GetProperty("Mode").GetProperty("type").GetString()).IsEqualTo("integer");
+            await Assert.That(filled.GetProperty("Mode").GetInt32()).IsEqualTo(1);
+            await Assert.That(output.GetProperty("Side").GetProperty("enum")[1].GetString()).IsEqualTo(filled.GetProperty("Side").GetString());
+        }
+
+        async Task<JsonElement> RunAsync(string name, string? payload)
+        {
+            var descriptor = environment.Registry.Find(name)!;
+            var request = new CommandRequest(name, payload is null ? default : JsonDocument.Parse(payload).RootElement, CommandSources.Mcp);
+            var context = new CommandContext(descriptor, request, new EmptyServices());
+            return ((JsonElement?)await descriptor.Invoke(context.Services, context, new JsonSerializerOptions()))!.Value;
+        }
+    }
+
+    [Test]
     public async Task WriteFile_BrokenCode_KeepsThePreviousBuildAndReportsTheLine()
     {
         using var environment = new ExtensionTestEnvironment();
