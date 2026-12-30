@@ -1,3 +1,4 @@
+import { bundledTestsId } from "../../api/modelTests";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { bridge } from "revit-bridge";
 import { browseFile, openPath } from "../../api/app";
@@ -9,6 +10,7 @@ import {
   type RemoveExtensionResult,
   extensionCommands,
 } from "../../api/extensions";
+import { ManagedNote, usePolicy } from "../../revit/policy";
 import { messageOf, useActions } from "./Actions";
 import { GitHubSection } from "./GitHubSources";
 import { TileIcon } from "./Tile";
@@ -30,7 +32,7 @@ export function PackagesScreen() {
     queryKey: ["packages"],
     queryFn: ({ signal }) => bridge.invoke<ExtensionList>(extensionCommands.GetExtensions, null, { signal }),
   });
-  const packages = (list.data?.extensions ?? []).filter((extension) => extension.zone === "Managed");
+  const packages = (list.data?.extensions ?? []).filter((extension) => extension.zone === "Managed" && extension.id !== bundledTestsId);
 
   const install = useMutation({
     mutationFn: (request: InstallExtensionPackageRequest) => bridge.invoke<PackageInstallResult>(extensionCommands.InstallExtensionPackage, request),
@@ -48,6 +50,8 @@ export function PackagesScreen() {
     },
     onError: (error) => actions.toast(messageOf(error), "error"),
   });
+
+  const policy = usePolicy();
 
   async function installPackage() {
     try {
@@ -70,10 +74,11 @@ export function PackagesScreen() {
       <GitHubSection />
 
       <section className="link-section">
-        <button className="row-link" disabled={install.isPending} onClick={() => void installPackage()}>
+        <button className="row-link" disabled={install.isPending || !policy.ownButtons} onClick={() => void installPackage()}>
           <span>📦 {install.isPending ? "Installing…" : "Install a package…"}</span>
           <span className="chevron-right">›</span>
         </button>
+        {!policy.ownButtons && <ManagedNote>Packages cannot be installed.</ManagedNote>}
         <p className="muted small">A .zip of an extension someone shared. Its buttons come as a folder; every install is a version, so an update can be undone.</p>
       </section>
 

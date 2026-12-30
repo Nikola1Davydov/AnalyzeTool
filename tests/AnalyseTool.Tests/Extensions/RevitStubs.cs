@@ -41,10 +41,12 @@ internal static class RevitStubs
                                public class Element {}
                                public class SpatialElement : Element {}
                                public class ElementType : Element {}
+                               public class ElementId {}
+                               public class GroupType : ElementType {}
                                public class XYZ {}
                                public class Outline {}
                                public class Parameter {}
-                               // The classes the ready suites (TestSuiteTemplates) collect: Define names them, their lambdas never run here
+                               // The classes the ready suites (Authoring\Templates) collect: Define names them, their lambdas never run here
                                public class View : Element {}
                                public class ViewSheet : View {}
                                public class Level : Element {}

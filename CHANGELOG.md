@@ -2,8 +2,13 @@
 
 ## [Unreleased]
 
-- 🩺 **AnalyseTool comes with model tests**: the folder **AnalyseTool** on the Tests tab holds **Model health** (warnings, duplicates, links and CAD, rooms, sheets, views, purge — runs on any model as it is) and **Naming** (no «Copy 1», no Generic types placed, names of sheets, views, rooms, families and materials). It updates with AnalyseTool and cannot be changed; New folder and New suite start a suite of your own from either.
-- 🧰 **Sdk 1.4**: `NotMatches` and `NotOneOf` for what a standard forbids, and `Assert.NotEmpty(element, BuiltInParameter)` in code tests.
+- 🩺 **AnalyseTool comes with model tests**: the folder **AnalyseTool** on the Tests tab holds **Model health** (23 checks of any model: warnings, links and CAD, rooms, sheets, views, duplicate types, purge, file size) and **Naming** (no «Copy 1», no Generic types placed, names of sheets, views, rooms, families and materials). It updates with AnalyseTool and cannot be changed; New folder and New suite start a suite of your own from either.
+- 🧰 **More conditions for model tests (Sdk 1.4)**: `NotMatches` and `NotOneOf` for what a standard forbids, and `Assert.NotEmpty(element, BuiltInParameter)` in code tests.
+- 🧱 **Hatches**: a new button in the AnalyseTool folder makes fill patterns — from angle, spacing and dashes, drawn by hand in the preview where every line repeats at once, from the lines selected in Revit, or from a `.pat` file. Drafting or model; a hatch of the same name is replaced only after a question. AI clients can create them too.
+- 🧩 **Typed commands (Sdk 1.4)**: a command derives from `RevitTask<TRequest, TResult>` and gets its input ready to use; the schemas for AI clients come from the two types. New buttons start this way, existing commands keep working.
+- 🩹 **The result schema of your commands says what really comes back**: it promised camelCase names and enum texts while the answer has the C# names and numbers, so a strict AI client could reject the answer.
+- 🏢 **Rules for an organization**: IT sets them once by group policy or Intune, with the template `Policies\AnalyseTool.admx` next to the add-in — whether AI clients may connect and run any C#, whether users may have buttons of their own, whether and from whom buttons come from GitHub, and whether AnalyseTool looks for new versions. A locked setting says «Managed by your organization». Without rules everything stays as it was.
+- 📁 **Buttons of the organization**: folders IT names, usually on a network share, whose buttons every user gets. They only run; AnalyseTool never writes there.
 
 ## [2.2.0] / 2026-12-30
 

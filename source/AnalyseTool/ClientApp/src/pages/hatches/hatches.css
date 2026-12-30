@@ -1,0 +1,148 @@
+.hatch-layout {
+  display: grid;
+  grid-template-columns: 350px minmax(0, 1fr);
+  gap: 16px;
+  margin-top: 12px;
+}
+.hatch-side,
+.hatch-main {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.hatch-main {
+  position: sticky;
+  top: 12px;
+  height: calc(100vh - 150px);
+  min-height: 360px;
+  gap: 6px;
+}
+.hatch-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.hatch-panel > .fui-Button {
+  align-self: flex-start;
+}
+.hatch-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 10px;
+}
+.hatch-fields .fui-Input,
+.hatch-fields .fui-Dropdown,
+.hatch-fields .fui-Input input {
+  min-width: 0;
+  width: 100%;
+}
+.hatch-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.hatch-presets .fui-Button {
+  min-width: 0;
+}
+.hatch-row + .hatch-row,
+.hatch-presets + .hatch-row {
+  border-top: 1px solid var(--colorNeutralStroke2);
+  padding-top: 6px;
+}
+.hatch-row-head,
+.hatch-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.hatch-bar {
+  gap: 2px;
+  min-height: 28px;
+}
+.hatch-icon {
+  display: inline-flex;
+}
+.hatch-problems {
+  white-space: pre-wrap;
+}
+
+/* The paper: white in the dark theme too, as in a view of Revit */
+.hatch-canvas {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: var(--borderRadiusLarge);
+  background: #fff;
+  touch-action: none;
+  user-select: none;
+}
+.hatch-canvas.drawing {
+  cursor: crosshair;
+}
+.hatch-canvas.eraser {
+  cursor: pointer;
+}
+.hatch-canvas svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.hatch-canvas path,
+.hatch-tile {
+  vector-effect: non-scaling-stroke;
+  fill: none;
+  stroke-linecap: round;
+}
+.hatch-stroke {
+  stroke: #1f1f1f;
+  stroke-width: 1.3;
+}
+.hatch-drawn {
+  stroke: #0f6cbd;
+  stroke-width: 2.4;
+}
+.hatch-drawn.erasing {
+  stroke: #c50f1f;
+}
+.hatch-tile {
+  fill: rgb(15 108 189 / 7%);
+  stroke: rgb(15 108 189 / 45%);
+  stroke-dasharray: 5 4;
+}
+.hatch-dots {
+  fill: rgb(15 108 189 / 45%);
+}
+.hatch-cursor {
+  fill: rgb(15 108 189 / 35%);
+}
+.hatch-empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #767676;
+}
+.hatch-note {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  padding: 4px 10px;
+  border-radius: var(--borderRadiusMedium);
+  background: #fff4ce;
+  color: #5c3d00;
+  font-size: 12px;
+}
+
+@media (max-width: 760px) {
+  .hatch-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hatch-main {
+    position: static;
+    height: 420px;
+    order: -1;
+  }
+}

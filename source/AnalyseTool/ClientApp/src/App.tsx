@@ -24,6 +24,7 @@ const StatisticsPage = lazy(() =>
 const ModelTestsPage = lazy(() =>
   import("./pages/modelTests/ModelTestsPage").then((m) => ({ default: m.ModelTestsPage })),
 );
+const HatchesPage = lazy(() => import("./pages/hatches/HatchesPage").then((m) => ({ default: m.HatchesPage })));
 const DockPage = lazy(() => import("./pages/dock/DockPage").then((m) => ({ default: m.DockPage })));
 
 function routePage(path: string, query: URLSearchParams): ReactNode {
@@ -46,6 +47,8 @@ function routePage(path: string, query: URLSearchParams): ReactNode {
       return <AboutPage />;
     case "/statistics":
       return <StatisticsPage />;
+    case "/hatches":
+      return <HatchesPage />;
     case "/tests":
       return <ModelTestsPage />;
   }

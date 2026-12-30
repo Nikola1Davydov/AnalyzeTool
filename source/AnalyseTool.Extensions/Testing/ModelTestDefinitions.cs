@@ -399,7 +399,7 @@ internal sealed class SuiteDefinition
     /// <summary>Where the accepted failures of this suite live: the extension folder, or the profile for an installed package.</summary>
     public required string BaselineDirectory { get; init; }
 
-    /// <summary>An installed package — the tests AnalyseTool ships among them: run and accept, but not change.</summary>
+    /// <summary>Someone else changes its extension — an installed package, the tests AnalyseTool ships, GitHub, the organization: run and accept, but not change.</summary>
     public bool ReadOnly { get; init; }
 
     public List<KeyValuePair<string, string>> Traits { get; } = [];

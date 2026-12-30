@@ -2,6 +2,7 @@ using System.Runtime.Loader;
 using System.Text.Json;
 using AnalyseTool.Hosting.Commands;
 using AnalyseTool.Hosting.Mcp.Tools;
+using AnalyseTool.Hosting.Policy;
 using AnalyseTool.Hosting.Scripting;
 using AnalyseTool.Hosting.Scripting.Compilation;
 using AnalyseTool.Hosting.Scripting.Execution;
@@ -158,13 +159,28 @@ public sealed class ScriptingTests
         await Assert.That(changed).IsEqualTo(2);
     }
 
-    private static IHost BuildHost(bool enabled)
+    [Test]
+    public async Task ForbiddenByTheOrganization_NeitherTheSettingNorTheSwitchTurnsItOn()
+    {
+        using var host = BuildHost(enabled: true, new OrganizationPolicy { ExecuteCodeAllowed = false });
+        var scripting = host.Services.GetRequiredService<ScriptingSwitch>();
+        await scripting.StartAsync(CancellationToken.None);
+
+        var refused = Assert.Throws<CommandException>(() => scripting.SetEnabled(true));
+
+        await Assert.That(refused.Code).IsEqualTo(CommandErrorCodes.ManagedByPolicy);
+        await Assert.That(host.Services.GetRequiredService<CommandRegistry>().Find("ExecuteCode")).IsNull();
+        scripting.SetEnabled(false);
+    }
+
+    private static IHost BuildHost(bool enabled, OrganizationPolicy? policy = null)
     {
         var builder = TestHost.CreateBuilder();
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?> { [ScriptingRegistration.EnabledKey] = enabled.ToString() });
         // The runner needs a dispatcher to be created; these tests never create it. A class implementing IRevitDispatcher
         // would load RevitAPIUI, which has no runtime assembly here — hence a factory.
         builder.Services.AddSingleton(typeof(IRevitDispatcher), _ => throw new NotSupportedException("No Revit in the tests."));
+        builder.Services.AddSingleton(policy ?? OrganizationPolicy.None);
         builder.AddRevitCommands(commands => commands.AddScripting(builder));
         builder.AddMcp(new Mcp.Transport.McpHostSettings("2026", McpTestServer.FreePort(), McpTestServer.NewConnectionFile()));
         return builder.Build();

@@ -46,7 +46,7 @@ public static class ExtensionBuilder
     {
         var libraries = GetLibraries(extension.Directory);
         var hash = Hash(sources, libraries, revitVersion);
-        var outputDirectory = Path.Combine(extension.Directory, OutputFolder, revitVersion);
+        var outputDirectory = Path.Combine(extension.BuildDirectory, revitVersion);
         var name = AssemblyName(extension.Id);
         var output = Path.Combine(outputDirectory, $"{name}.{hash}.dll");
 

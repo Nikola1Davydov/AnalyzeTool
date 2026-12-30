@@ -8,6 +8,7 @@ using AnalyseTool.Infrastructure.Ribbon;
 using AnalyseTool.Services.Documents;
 using AnalyseTool.Services.Updates;
 using AnalyseTool.Extensions.Storage;
+using AnalyseTool.Hosting.Policy;
 using System.Net.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -50,6 +51,9 @@ public static partial class Host
         //Service defaults
         builder.AddServiceDefaults();
 
+        //What IT allows (GPO, Intune): read once, before anything that asks for it
+        builder.Services.AddSingleton(OrganizationPolicy.Read(new RegistryPolicyStore()));
+
         //AnalyseTool.Hosting: dispatcher, Revit lifetime, notifications. Before the first await — see AddRevitHosting
         builder.AddRevitHosting(application);
 
@@ -80,7 +84,8 @@ public static partial class Host
         builder.AddExtensions(application.ControlledApplication.VersionNumber);
         //A newer AnalyseTool on GitHub: asked at most once a day
         builder.Services.AddSingleton(services => new UpdateCheck(
-            services.GetRequiredService<ExtensionPaths>().ProfileRoot, new HttpClientHandler(), TimeProvider.System, services.GetService<ILogger<UpdateCheck>>()));
+            services.GetRequiredService<ExtensionPaths>().ProfileRoot, new HttpClientHandler(), TimeProvider.System, services.GetService<ILogger<UpdateCheck>>(),
+            services.GetRequiredService<OrganizationPolicy>().UpdateCheckAllowed));
         //The ribbon: AnalyseTool's own buttons and the extensions', declared and run the same way, every click counted
         builder.Services.AddSingleton<ButtonCatalog>();
         builder.Services.AddSingleton<RibbonVisibility>();

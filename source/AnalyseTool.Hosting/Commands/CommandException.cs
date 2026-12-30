@@ -31,6 +31,9 @@ public static class CommandErrorCodes
     /// <summary>The caller cancelled the command.</summary>
     public const string Canceled = "canceled";
 
+    /// <summary>A rule of the organization forbids it (<c>OrganizationPolicy</c>).</summary>
+    public const string ManagedByPolicy = "managed_by_policy";
+
     /// <summary>An unexpected exception.</summary>
     public const string Failed = "failed";
 }

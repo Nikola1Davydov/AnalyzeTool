@@ -34,6 +34,7 @@ import {
   type ExtensionList,
   type ExtensionSummary,
   extensionCommands,
+  isReadOnly,
 } from "../../api/extensions";
 import { errorText, useNotify } from "../../components/notify";
 import { Empty, Page } from "../../components/Page";
@@ -72,8 +73,8 @@ export function ExtensionDetailPage({ id, query }: { id: string; query: URLSearc
 function Detail({ extension, query }: { extension: ExtensionSummary; query: URLSearchParams }) {
   const notify = useNotify();
   const actions = useExtensionActions(() => navigate("/extensions"));
-  // From GitHub: it only runs here, so there is nothing to save, restore or remove
-  const shared = extension.zone === "GitHub";
+  // From GitHub or the organization: it only runs here, so there is nothing to save, restore or remove
+  const shared = isReadOnly(extension);
   const versions = useExtensionVersions(extension.id, !shared);
   const [tab, setTab] = useState<TabName>(shared || query.get("tab") === "files" ? "files" : "versions");
   const [fileTarget, setFileTarget] = useState<{ file: string; line?: number } | null>(

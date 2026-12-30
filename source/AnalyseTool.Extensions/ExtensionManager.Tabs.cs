@@ -22,9 +22,15 @@ public sealed partial class ExtensionManager
     /// <summary>Finds a tab of the user or throws <see cref="ExtensionErrorCodes.ExtensionNotFound" />.</summary>
     public ExtensionTab GetTab(string id)
     {
-        return catalog.FindTab(id) ?? throw (catalog.FindTab(id, ExtensionZone.GitHub) is { } shared
-            ? Shared(id, shared.Directory)
+        return catalog.FindTab(id) ?? throw (FindSharedTab(id) is { } shared
+            ? Shared(id, shared.Zone, shared.Directory)
             : new CommandException(ExtensionErrorCodes.ExtensionNotFound, $"There is no tab '{id}'."));
+    }
+
+    /// <summary>A tab that only runs here: from GitHub or of the organization.</summary>
+    private ExtensionTab? FindSharedTab(string id)
+    {
+        return catalog.FindTab(id, ExtensionZone.GitHub) ?? catalog.FindTab(id, ExtensionZone.Company);
     }
 
     /// <summary>Whether the user has a tab on (all its buttons load).</summary>
@@ -288,8 +294,8 @@ public sealed partial class ExtensionManager
     /// <summary>Turns a whole tab on or off: its buttons stay as they are, they just do not load while it is off.</summary>
     public async Task<ExtensionTab> SetTabEnabledAsync(string tabId, bool enabled, CancellationToken cancellationToken)
     {
-        // A tab from GitHub too: whether it loads is the user's choice, not a change of its files
-        var tab = catalog.FindTab(tabId, ExtensionZone.GitHub) ?? GetTab(tabId);
+        // A tab from GitHub or of the organization too: whether it loads is the user's choice, not a change of its files
+        var tab = FindSharedTab(tabId) ?? GetTab(tabId);
         store.SetEnabled(tab.Id, enabled);
         await host.ReloadAllAsync(cancellationToken).ConfigureAwait(false);
         return tab;
@@ -361,7 +367,7 @@ public sealed partial class ExtensionManager
             var text = File.ReadAllText(file);
             var declared = System.Text.RegularExpressions.Regex.Matches(text, @"\bclass\s+(\w+)").Select(match => match.Groups[1].Value).ToList();
             var mine = declared.Any(classes.Contains);
-            var helper = !text.Contains("IRevitTask", StringComparison.Ordinal);
+            var helper = !text.Contains("RevitTask", StringComparison.Ordinal);
             if (!mine && !helper)
             {
                 continue;
@@ -552,6 +558,7 @@ public sealed partial class ExtensionManager
     /// <summary>One of the user's roots: the authoring root when <see langword="null" />.</summary>
     private string ResolveRoot(string? root)
     {
+        paths.RequireOwnButtons();
         return root is null
             ? paths.AuthoringRoot
             : paths.GetRoots().FirstOrDefault(candidate => ExtensionPaths.SamePath(candidate.Path, root) && candidate.Zone == ExtensionZone.Dev)?.Path

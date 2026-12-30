@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using AnalyseTool.Extensions.Authoring;
 using AnalyseTool.Extensions.Testing;
 using AnalyseTool.Hosting.Commands;
 using AnalyseTool.Hosting.Mcp;
@@ -111,14 +112,15 @@ public sealed record CreateModelTestSuiteRequest(
     [property: Description("The id of the folder; made from the name when absent.")] string? Id = null,
     [property: Description("What the suite checks.")] string? Description = null,
     [property: Description("An existing folder (extension id) to add the suite to — a project holds many suites; a new folder when absent.")] string? Extension = null,
-    [property: Description("What the suite starts from: 'example' (default) — three example tests, one of each kind; 'model-health' — ready to run on any model: Revit warnings, " +
-                           "duplicates, links and CAD (pinned, loaded, relative paths, not imported), levels and grids pinned, rooms placed and enclosed, empty sheets, views on no sheet, " +
-                           "in-place families, one-element groups, what to purge, project information; 'naming' — names as a BIM standard wants them: no leftovers of copying " +
-                           "(Copy 1, (1)), no Generic/Default types placed, sheet, view, room, family and material names, with office masks skipped until set.")] string? Template = null);
+    [property: Description("What the suite starts from. Examples (default): three small tests to change, one of each kind; ModelHealth: ready to run on any model — Revit warnings, " +
+                           "duplicates, links and CAD, levels and grids pinned, rooms, sheets, views and their templates, tags of the open plan, in-place families, groups, duplicate types, " +
+                           "what to purge, project information, file size; Naming: names as a BIM standard wants them — no leftovers of copying (Copy 1, (1)), no Generic types placed, " +
+                           "sheet, view, room, family and material names, with office masks skipped until set.")]
+    ModelTestTemplate Template = ModelTestTemplate.Examples);
 
 /// <summary>Creates a suite of model tests.</summary>
 [McpTool(Title = "Create model tests")]
-[Command(Description = "Creates a folder of model tests in the user's extensions — a project, <id>.tests (model tests load only from folders ending in .tests) — with one C# suite (src\\<Name>.cs) of three example tests, compiled and loaded at once, " +
+[Command(Description = "Creates a folder of model tests in the user's extensions — a project, <id>.tests (model tests load only from folders ending in .tests) — with one C# suite (src\\<Name>.cs) of three example tests (or a ready suite, see 'template'), compiled and loaded at once, " +
                        "with its version history; with 'extension' it adds one more suite to that folder instead. Edit it with WriteExtensionFile; every save reloads the tests. Returns the extension.")]
 public sealed class CreateModelTestSuite(ExtensionManager manager) : ICommand<CreateModelTestSuiteRequest, ExtensionSummary>
 {
@@ -126,8 +128,8 @@ public sealed class CreateModelTestSuite(ExtensionManager manager) : ICommand<Cr
     public async Task<ExtensionSummary> ExecuteAsync(CreateModelTestSuiteRequest request, CommandContext context)
     {
         var state = string.IsNullOrWhiteSpace(request.Extension)
-            ? await manager.CreateTestSuiteAsync(request.Name, request.Id, request.Description, null, request.Template, context.CancellationToken).ConfigureAwait(false)
-            : await manager.AddTestSuiteAsync(request.Extension.Trim(), request.Name, request.Template, context.CancellationToken).ConfigureAwait(false);
+            ? await manager.CreateTestSuiteAsync(request.Name, request.Id, request.Description, null, context.CancellationToken, request.Template).ConfigureAwait(false)
+            : await manager.AddTestSuiteAsync(request.Extension.Trim(), request.Name, context.CancellationToken, request.Template).ConfigureAwait(false);
         return ExtensionSummary.From(state);
     }
 }
@@ -158,7 +160,7 @@ public sealed record ModelTestStatistic(
     int Failed,
     int Errors,
     int Inconclusive,
-    string? LastStatus,
+    [property: WireValues("passed", "failed", "error", "inconclusive", "skipped")] string? LastStatus,
     DateTimeOffset? LastRun,
     int LastNew,
     string? LastError,

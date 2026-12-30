@@ -26,6 +26,7 @@ import { bridge } from "revit-bridge";
 import { type AppInfo, appCommands, openWindow } from "../../api/app";
 import { errorText, useNotify } from "../../components/notify";
 import { useActiveDocument, useAppQuery } from "../../revit/hooks";
+import { usePolicy } from "../../revit/policy";
 import { navigate } from "../../router";
 import { ElementsPage } from "./elements/ElementsPage";
 import { ReportPage } from "./report/ReportPage";
@@ -46,6 +47,7 @@ export function MainWindow({ path, query }: { path: string; query: URLSearchPara
   const document = useActiveDocument();
   const info = useAppQuery<AppInfo>(appCommands.GetAppInfo);
   const notify = useNotify();
+  const policy = usePolicy();
   const open = (route: string) => openWindow(route).catch((error) => notify.failed(error, "Could not open the window"));
 
   return (
@@ -82,9 +84,11 @@ export function MainWindow({ path, query }: { path: string; query: URLSearchPara
                 <MenuItem icon={<PuzzlePiece16Regular />} onClick={() => void open("/extensions")}>
                   Extensions
                 </MenuItem>
-                <MenuItem icon={<Apps16Regular />} onClick={() => void open("/extensions/new")}>
-                  New button
-                </MenuItem>
+                {policy.ownButtons && (
+                  <MenuItem icon={<Apps16Regular />} onClick={() => void open("/extensions/new")}>
+                    New button
+                  </MenuItem>
+                )}
                 <MenuItem icon={<Settings16Regular />} onClick={() => void open("/settings")}>
                   Settings
                 </MenuItem>

@@ -55,7 +55,8 @@ $Rules = [ordered]@{
     }
     'AnalyseTool.Sdk' = @{
         Projects = @()
-        Packages = $RevitApi + @('Newtonsoft.Json')
+        # The analyzer only checks PublicAPI.*.txt at build time: PrivateAssets, no dependency of the package
+        Packages = $RevitApi + @('Newtonsoft.Json', 'Microsoft.CodeAnalysis.PublicApiAnalyzers')
         Headless = $true
     }
     'AnalyseTool.Extensions' = @{

@@ -47,6 +47,11 @@ public sealed record ExtensionDescriptor(
     /// <summary>The tab a button folder belongs to; <see langword="null" /> for an extension of plugin.json (1.x).</summary>
     public ExtensionTab? Tab { get; init; }
 
+    /// <summary>Gets the folder of its builds, one subfolder per Revit year: <c>bin\</c> of its own folder, unless that one is not ours to write.</summary>
+    public string BuildDirectory { get => _buildDirectory ?? Path.Combine(Directory, Building.ExtensionBuilder.OutputFolder); init => _buildDirectory = value; }
+
+    private readonly string? _buildDirectory;
+
     /// <summary>Gets a value indicating whether this Revit can load its commands: a DLL extension needs a build for this year.</summary>
     public bool IsCompatible => Kind != ExtensionKind.Dll || EntryAssemblyPath is not null;
 }
@@ -242,6 +247,7 @@ public sealed class ExtensionCatalog(ExtensionPaths paths, string revitVersion)
                 kind == ExtensionKind.Dll ? ResolveEntryAssembly(manifest, directory, isLegacy) : null,
                 isLegacy ? [] : GetBinaryYears(directory))
             {
+                BuildDirectory = zone == ExtensionZone.Company ? CompanyBuilds(manifest.Id, directory) : Path.Combine(directory, Building.ExtensionBuilder.OutputFolder),
                 Tab = tab ?? (ButtonFolder.IsButton(directory) && ButtonFolder.TabDirectory(directory) is { } parent ? ReadTab(parent, zone) : null)
             });
         }
@@ -253,12 +259,24 @@ public sealed class ExtensionCatalog(ExtensionPaths paths, string revitVersion)
 
     /// <summary>
     ///     Reads a tab. The id of a shared one names its repository too (<c>owner.repo:sheets.tab</c>): it can carry the name of
-    ///     a tab of the user, and is turned off or hidden on its own.
+    ///     a tab of the user, and is turned off or hidden on its own. So does one of the organization (<c>company:sheets.tab</c>).
     /// </summary>
     private ExtensionTab ReadTab(string directory, ExtensionZone zone)
     {
         var tab = ButtonFolder.ReadTab(directory) with { Zone = zone };
-        return zone == ExtensionZone.GitHub && paths.RepositoryOf(directory) is { } repository ? tab with { Id = $"{repository.Replace('/', '.')}:{tab.Id}" } : tab;
+        return zone switch
+        {
+            ExtensionZone.Company => tab with { Id = $"company:{tab.Id}" },
+            ExtensionZone.GitHub when paths.RepositoryOf(directory) is { } repository => tab with { Id = $"{repository.Replace('/', '.')}:{tab.Id}" },
+            _ => tab
+        };
+    }
+
+    /// <summary>The builds of a button of the organization: in the profile, apart for each folder it can come from.</summary>
+    private string CompanyBuilds(string id, string directory)
+    {
+        var hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(Path.GetFullPath(directory).ToLowerInvariant())))[..8].ToLowerInvariant();
+        return Path.Combine(paths.CompanyBuildsRoot, $"{Building.ExtensionBuilder.AssemblyName(id)}-{hash}");
     }
 
     private string? ResolveEntryAssembly(ExtensionManifest manifest, string directory, bool isLegacy)

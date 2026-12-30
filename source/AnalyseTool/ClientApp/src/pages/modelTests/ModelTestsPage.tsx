@@ -52,6 +52,7 @@ import { Empty, Page } from "../../components/Page";
 import { RunProgress, useRunProgress } from "./RunProgress";
 import { newBySeverity, severityText, toneOf, worstFirst } from "./severity";
 import { useAppQuery } from "../../revit/hooks";
+import { usePolicy } from "../../revit/policy";
 
 const SHOWN_CASES = 50;
 
@@ -101,6 +102,7 @@ export function ModelTests({ layout, suite: only }: { layout: "page" | "pane"; s
   const [statusFilter, setStatusFilter] = useState<StatusFilter | null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [selection, setSelection] = useState<Selection | null>(null);
+  const policy = usePolicy();
   const [newSuite, setNewSuite] = useState<string | null>(null);
 
   useEffect(() => apply(latest.data ?? null), [latest.data, apply]);
@@ -314,9 +316,11 @@ export function ModelTests({ layout, suite: only }: { layout: "page" | "pane"; s
           <Button icon={<ArrowRepeatAll16Regular />} disabled={running || !failing.length} onClick={() => void runTests({ tests: failing })}>
             Run failed
           </Button>
-          <Button icon={<Add16Regular />} onClick={() => setNewSuite(newSuite === null ? "" : null)}>
-            New suite
-          </Button>
+          {policy.ownButtons && (
+            <Button icon={<Add16Regular />} onClick={() => setNewSuite(newSuite === null ? "" : null)}>
+              New suite
+            </Button>
+          )}
           <Tooltip content="Removes the red highlights «Highlight» drew over the views" relationship="description">
             <Button icon={<Broom16Regular />} onClick={() => void clearShown()}>
               Clear highlights
@@ -834,6 +838,8 @@ function groupOf(result: ModelTestResult | undefined): Shown | null {
     inBaseline: false,
     point: null,
     box: null,
+    value: null,
+    valueState: null,
     boxes: shown.flatMap((item) => (item.box ? [item.box] : [])),
     points: shown.flatMap((item) => (item.point ? [item.point] : [])),
   };

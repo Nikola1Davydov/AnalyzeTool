@@ -9,8 +9,8 @@ namespace AnalyseTool.Extensions.Testing;
 
 /// <summary>
 ///     The model tests AnalyseTool ships: the folder «AnalyseTool» on the Tests tab, with the ready suites of
-///     <see cref="TestSuiteTemplates" /> — Model health and Naming. AnalyseTool writes it into the installed packages
-///     (<c>extensions-dist\analysetool.tests</c>) when it starts, as an installer would: it follows the version of the add-in,
+///     <see cref="ModelTestTemplate" /> — Model health and Naming. AnalyseTool writes it into a folder of its own
+///     (<c>extensions-bundled\analysetool.tests</c>) when it starts, as an installer would: it follows the version of the add-in,
 ///     the user cannot change it (a suite of their own starts from the same template with New suite), and its accepted
 ///     failures live in the profile, so an update keeps them.
 /// </summary>
@@ -19,18 +19,14 @@ public static class BundledModelTests
     /// <summary>The id of the folder.</summary>
     public const string Id = "analysetool-tests";
 
-    /// <summary>The folder in <see cref="ExtensionPaths.ManagedRoot" />.</summary>
+    /// <summary>The folder in <see cref="ExtensionPaths.BundledRoot" />.</summary>
     public const string FolderName = "analysetool" + ExtensionCatalog.TestsSuffix;
 
     /// <summary>The name the Tests tab shows.</summary>
     public const string Name = "AnalyseTool";
 
     // The class names follow the titles: ModelHealth.cs, Naming.cs
-    private static readonly (string Template, string Title)[] Suites =
-    [
-        (TestSuiteTemplates.ModelHealth, "Model health"),
-        (TestSuiteTemplates.Naming, "Naming")
-    ];
+    private static readonly ModelTestTemplate[] Suites = [ModelTestTemplate.ModelHealth, ModelTestTemplate.Naming];
 
     /// <summary>
     ///     Writes the folder as this version of AnalyseTool has it: files that differ are replaced, a suite a later version
@@ -41,14 +37,15 @@ public static class BundledModelTests
     /// <returns>Whether anything changed on disk.</returns>
     public static bool Install(ExtensionPaths paths, string version)
     {
-        var directory = Path.Combine(paths.ManagedRoot, FolderName);
+        var directory = Path.Combine(paths.BundledRoot, FolderName);
         var files = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
             [ExtensionManifest.FileName] = Manifest(version)
         };
-        foreach (var (template, title) in Suites)
+        foreach (var template in Suites)
         {
-            files[Path.Combine(ExtensionCatalog.SourceFolder, ExtensionScaffold.ToClassName(title) + ".cs")] = TestSuiteTemplates.Source(template, title);
+            var title = ExtensionScaffold.TitleOf(template);
+            files[Path.Combine(ExtensionCatalog.SourceFolder, ExtensionScaffold.ToClassName(title) + ".cs")] = ExtensionScaffold.TestSuite(title, template);
         }
 
         var changed = false;

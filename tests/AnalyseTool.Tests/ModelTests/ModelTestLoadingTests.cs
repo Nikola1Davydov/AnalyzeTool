@@ -2,6 +2,7 @@ using System.IO;
 using AnalyseTool.Extensions.Authoring;
 using AnalyseTool.Extensions.Testing;
 using AnalyseTool.Hosting.Commands;
+using AnalyseTool.Hosting.Policy;
 using AnalyseTool.Tests.Extensions;
 
 namespace AnalyseTool.Tests.ModelTests;
@@ -15,7 +16,7 @@ public sealed class ModelTestLoadingTests
     {
         using var environment = new ExtensionTestEnvironment();
 
-        var state = await environment.Manager.CreateTestSuiteAsync("BEP Project X", null, null, null, null, CancellationToken.None);
+        var state = await environment.Manager.CreateTestSuiteAsync("BEP Project X", null, null, null, CancellationToken.None);
 
         var suite = environment.Tests.GetSuites().Single();
         using (Assert.Multiple())
@@ -35,7 +36,7 @@ public sealed class ModelTestLoadingTests
     public async Task SavedSuite_ReloadsItsTests_AndADefineThatThrowsIsAnError()
     {
         using var environment = new ExtensionTestEnvironment();
-        var state = await environment.Manager.CreateTestSuiteAsync("Checks", null, null, null, null, CancellationToken.None);
+        var state = await environment.Manager.CreateTestSuiteAsync("Checks", null, null, null, CancellationToken.None);
 
         await environment.Manager.WriteFileAsync(state.Descriptor.Id, "src/Checks.cs", """
             using AnalyseTool.Sdk.Testing;
@@ -69,10 +70,10 @@ public sealed class ModelTestLoadingTests
     public async Task AddTestSuite_PutsASecondSuiteIntoTheSameFolder()
     {
         using var environment = new ExtensionTestEnvironment();
-        var state = await environment.Manager.CreateTestSuiteAsync("Project A", null, null, null, null, CancellationToken.None);
+        var state = await environment.Manager.CreateTestSuiteAsync("Project A", null, null, null, CancellationToken.None);
 
-        await environment.Manager.AddTestSuiteAsync(state.Descriptor.Id, "Sheets", null, CancellationToken.None);
-        var again = async () => await environment.Manager.AddTestSuiteAsync(state.Descriptor.Id, "Sheets", null, CancellationToken.None);
+        await environment.Manager.AddTestSuiteAsync(state.Descriptor.Id, "Sheets", CancellationToken.None);
+        var again = async () => await environment.Manager.AddTestSuiteAsync(state.Descriptor.Id, "Sheets", CancellationToken.None);
 
         var suites = environment.Tests.GetSuites();
         using (Assert.Multiple())
@@ -89,7 +90,7 @@ public sealed class ModelTestLoadingTests
     {
         using var environment = new ExtensionTestEnvironment();
 
-        var state = await environment.Manager.CreateTestSuiteAsync("Project A", null, null, null, null, CancellationToken.None);
+        var state = await environment.Manager.CreateTestSuiteAsync("Project A", null, null, null, CancellationToken.None);
 
         using (Assert.Multiple())
         {
@@ -126,7 +127,7 @@ public sealed class ModelTestLoadingTests
         using var environment = new ExtensionTestEnvironment();
         var state = await environment.Manager.CreatePluginFolderAsync("Tools", null, null, ExtensionTemplate.Command, null, null, CancellationToken.None);
 
-        var add = async () => await environment.Manager.AddTestSuiteAsync(state.Descriptor.Id, "Sheets", null, CancellationToken.None);
+        var add = async () => await environment.Manager.AddTestSuiteAsync(state.Descriptor.Id, "Sheets", CancellationToken.None);
 
         await Assert.That(add).Throws<CommandException>();
     }
@@ -135,7 +136,7 @@ public sealed class ModelTestLoadingTests
     public async Task SuitesOfOneName_InTwoNamespaces_GetTwoIds()
     {
         using var environment = new ExtensionTestEnvironment();
-        var state = await environment.Manager.CreateTestSuiteAsync("Checks", null, null, null, null, CancellationToken.None);
+        var state = await environment.Manager.CreateTestSuiteAsync("Checks", null, null, null, CancellationToken.None);
 
         await environment.Manager.WriteFileAsync(state.Descriptor.Id, "src/Checks.cs", """
             using AnalyseTool.Sdk.Testing;
@@ -151,7 +152,7 @@ public sealed class ModelTestLoadingTests
     public async Task RemovedExtension_TakesItsSuitesAlong()
     {
         using var environment = new ExtensionTestEnvironment();
-        var state = await environment.Manager.CreateTestSuiteAsync("Checks", null, null, null, null, CancellationToken.None);
+        var state = await environment.Manager.CreateTestSuiteAsync("Checks", null, null, null, CancellationToken.None);
 
         await environment.Host.UnloadAsync(state.Descriptor.Id);
 
@@ -159,13 +160,13 @@ public sealed class ModelTestLoadingTests
     }
 
     [Test]
-    [Arguments(TestSuiteTemplates.ModelHealth, "Model health", 17)]
-    [Arguments(TestSuiteTemplates.Naming, "Naming", 9)]
-    public async Task ReadySuite_CompilesAndDeclaresItsTests_EachWithAnIdOfItsOwn(string template, string name, int count)
+    [Arguments(ModelTestTemplate.ModelHealth, "Model health", 23)]
+    [Arguments(ModelTestTemplate.Naming, "Naming", 9)]
+    public async Task ReadySuite_CompilesAndDeclaresItsTests_EachWithAnIdOfItsOwn(ModelTestTemplate template, string name, int count)
     {
         using var environment = new ExtensionTestEnvironment();
 
-        var state = await environment.Manager.CreateTestSuiteAsync(name, null, null, null, template, CancellationToken.None);
+        var state = await environment.Manager.CreateTestSuiteAsync(name, null, null, null, CancellationToken.None, template);
 
         var suite = environment.Tests.GetSuites().Single();
         using (Assert.Multiple())
@@ -180,17 +181,17 @@ public sealed class ModelTestLoadingTests
     }
 
     [Test]
-    public async Task ModelHealth_RunsAsItIs_NothingSkipped_PurgeIsSlow()
+    public async Task ModelHealth_RunsAsItIs_NothingSkipped_TheCostlyOnesAreSlow()
     {
         using var environment = new ExtensionTestEnvironment();
 
-        await environment.Manager.CreateTestSuiteAsync("Model health", null, null, null, TestSuiteTemplates.ModelHealth, CancellationToken.None);
+        await environment.Manager.CreateTestSuiteAsync("Model health", null, null, null, CancellationToken.None, ModelTestTemplate.ModelHealth);
 
         var tests = environment.Tests.GetSuites().Single().Tests;
         using (Assert.Multiple())
         {
             await Assert.That(tests.Where(test => test.Skip is not null)).IsEmpty();
-            await Assert.That(tests.Where(test => test.Slow).Select(test => test.Name)).IsEquivalentTo(["Nothing to purge"]);
+            await Assert.That(tests.Where(test => test.Slow).Select(test => test.Name)).IsEquivalentTo(["Nothing to purge", "No duplicate types"]);
             await Assert.That(tests.Where(test => test.Fix is not null).Select(test => test.Fix!)).IsEquivalentTo(["Pin", "Pin", "Pin", "Pin", "Delete the room", "Ungroup"]);
         }
     }
@@ -200,7 +201,7 @@ public sealed class ModelTestLoadingTests
     {
         using var environment = new ExtensionTestEnvironment();
 
-        await environment.Manager.CreateTestSuiteAsync("Naming", null, null, null, TestSuiteTemplates.Naming, CancellationToken.None);
+        await environment.Manager.CreateTestSuiteAsync("Naming", null, null, null, CancellationToken.None, ModelTestTemplate.Naming);
 
         var skipped = environment.Tests.GetSuites().Single().Tests.Where(test => test.Skip is not null).Select(test => test.Id.Split('/')[^1]);
         await Assert.That(skipped).IsEquivalentTo(["sheet-number", "view-prefix", "family-prefix"]);
@@ -210,22 +211,23 @@ public sealed class ModelTestLoadingTests
     public async Task AddTestSuite_FromATemplate_JoinsTheFolder()
     {
         using var environment = new ExtensionTestEnvironment();
-        var state = await environment.Manager.CreateTestSuiteAsync("Project A", null, null, null, null, CancellationToken.None);
+        var state = await environment.Manager.CreateTestSuiteAsync("Project A", null, null, null, CancellationToken.None);
 
-        await environment.Manager.AddTestSuiteAsync(state.Descriptor.Id, "Health", TestSuiteTemplates.ModelHealth, CancellationToken.None);
+        await environment.Manager.AddTestSuiteAsync(state.Descriptor.Id, "Health", CancellationToken.None, ModelTestTemplate.ModelHealth);
 
         await Assert.That(environment.Tests.GetSuites().Select(suite => suite.Name)).IsEquivalentTo(["Project A", "Health"]);
     }
 
     [Test]
-    public async Task UnknownTemplate_IsRefused_BeforeAFolderIsMade()
+    public async Task BundledTests_LoadWhereTheOrganizationForbidsButtonsOfOnesOwn()
     {
-        using var environment = new ExtensionTestEnvironment();
+        using var environment = new ExtensionTestEnvironment(new OrganizationPolicy { OwnButtonsAllowed = false });
+        BundledModelTests.Install(environment.Paths, "2.1.0");
 
-        var create = async () => await environment.Manager.CreateTestSuiteAsync("Checks", null, null, null, "clashes", CancellationToken.None);
+        await environment.Host.ReloadAllAsync(CancellationToken.None);
 
-        await Assert.That(create).Throws<CommandException>().WithMessageContaining("model-health");
-        await Assert.That(Directory.EnumerateFileSystemEntries(environment.Paths.DevRoot)).IsEmpty();
+        await Assert.That(environment.Tests.GetSuites().Select(suite => suite.ExtensionName).Distinct()).IsEquivalentTo(["AnalyseTool"]);
+        await Assert.That(environment.Paths.GetListedRoots().Any(root => root.Path == environment.Paths.BundledRoot)).IsFalse();
     }
 
     [Test]
@@ -237,14 +239,14 @@ public sealed class ModelTestLoadingTests
         await environment.Host.ReloadAllAsync(CancellationToken.None);
 
         var suites = environment.Tests.GetSuites();
-        var add = async () => await environment.Manager.AddTestSuiteAsync(BundledModelTests.Id, "Mine", null, CancellationToken.None);
+        var add = async () => await environment.Manager.AddTestSuiteAsync(BundledModelTests.Id, "Mine", CancellationToken.None);
         using (Assert.Multiple())
         {
             await Assert.That(written).IsTrue();
             await Assert.That(suites.Select(suite => suite.Id)).IsEquivalentTo(["analysetool-tests.ModelHealth", "analysetool-tests.Naming"]);
             await Assert.That(suites.All(suite => suite.ExtensionName == "AnalyseTool" && suite.ReadOnly)).IsTrue();
-            await Assert.That(suites.Sum(suite => suite.Tests.Count)).IsEqualTo(26);
-            await Assert.That(suites[0].Directory).StartsWith(environment.Paths.ManagedRoot);
+            await Assert.That(suites.Sum(suite => suite.Tests.Count)).IsEqualTo(32);
+            await Assert.That(suites[0].Directory).StartsWith(environment.Paths.BundledRoot);
             // The user's suites go into folders of their own: the shipped one is AnalyseTool's
             await Assert.That(add).Throws<CommandException>();
         }
@@ -255,7 +257,7 @@ public sealed class ModelTestLoadingTests
     {
         using var environment = new ExtensionTestEnvironment();
         BundledModelTests.Install(environment.Paths, "2.1.0");
-        var folder = Path.Combine(environment.Paths.ManagedRoot, BundledModelTests.FolderName);
+        var folder = Path.Combine(environment.Paths.BundledRoot, BundledModelTests.FolderName);
         var health = Path.Combine(folder, "src", "ModelHealth.cs");
 
         var again = BundledModelTests.Install(environment.Paths, "2.1.0");

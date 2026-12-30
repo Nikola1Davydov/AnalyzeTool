@@ -1,3 +1,4 @@
+using AnalyseTool.Hosting.Commands;
 namespace AnalyseTool.Extensions.Testing;
 
 /// <summary>A category or a parameter: as this Revit names it, and its API name.</summary>
@@ -28,8 +29,8 @@ public sealed record ModelTestInfo(
     string Id,
     string Name,
     string Description,
-    string Kind,
-    string Severity,
+    [property: WireValues("Rule", "Check", "Model")] string Kind,
+    [property: WireValues("Info", "Warning", "Error")] string Severity,
     IReadOnlyList<string> Traits,
     bool Slow,
     string? Skip,
@@ -52,9 +53,8 @@ public sealed record ModelTestInfo(
 /// <param name="Directory">The extension folder: the files of the tests are relative to it.</param>
 /// <param name="Tests">Its tests in the order declared.</param>
 /// <param name="ReadOnly">
-///     An installed package — the folder «AnalyseTool» of the tests AnalyseTool ships among them: it runs and its failures
-///     can be accepted, but its files are not the user's (an update would undo a change); a suite of their own starts with
-///     New suite.
+///     Someone else changes it — the tests AnalyseTool ships, an installed package, GitHub or a folder of the organization:
+///     it runs and its failures can be accepted, but no suite is added to it here.
 /// </param>
 public sealed record ModelTestSuiteInfo(string Id, string Name, string ExtensionId, string ExtensionName, string Directory, IReadOnlyList<ModelTestInfo> Tests, bool ReadOnly = false);
 
@@ -75,7 +75,7 @@ public sealed record ModelTestSuiteInfo(string Id, string Name, string Extension
 /// </param>
 public sealed record ModelTestCase(
     string Key,
-    string Status,
+    [property: WireValues("failed", "error", "inconclusive")] string Status,
     string Message,
     long? ElementId,
     string? Label,
@@ -84,7 +84,7 @@ public sealed record ModelTestCase(
     double[]? Point,
     double[]? Box,
     string? Value = null,
-    string? ValueState = null);
+    [property: WireValues("set", "empty", "missing")] string? ValueState = null);
 
 /// <summary>What one test found.</summary>
 /// <param name="TestId">The test.</param>
@@ -105,7 +105,7 @@ public sealed record ModelTestCase(
 /// <param name="Milliseconds">How long it took.</param>
 public sealed record ModelTestResult(
     string TestId,
-    string Status,
+    [property: WireValues("passed", "failed", "error", "inconclusive", "skipped")] string Status,
     int Checked,
     int Failed,
     int New,

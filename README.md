@@ -106,6 +106,7 @@ AnalyseTool is a free, open-source add-in for Revit 2025–2027.
   puts such a button into a tab.
 - **The AnalyseTool folder** holds **Parameters**: the shared parameters of your file and project in one table, binding to
   categories, and a printable A4 report of how well chosen parameters are filled.
+  **Hatches** makes fill patterns: from numbers, drawn by hand, from the lines selected in Revit or from a `.pat` file.
 - **The profile** (your initials): **Statistics** (clicks, run times, failures — on this machine only), **Packages and
   GitHub** (buttons others share: paste the link of a public repository and get its updates, or install a `.zip`), **AI clients**, **Folders of buttons** (add a network folder your team shares),
   **Report a bug**, **About** (the version, what is new; a dot on your initials when a newer version is out — AnalyseTool
@@ -160,11 +161,11 @@ A command is one class:
 using AnalyseTool.Sdk;
 using Autodesk.Revit.DB;
 
-[RevitCommand(Description = "Counts the walls in the active document.", ReadOnly = true, OutputType = typeof(WallCount))]
-public sealed class CountWalls : IRevitTask
+[RevitCommand(Description = "Counts the walls in the active document.", ReadOnly = true)]
+public sealed class CountWalls : RevitTask<WallCount>
 {
-    public Task<object?> ExecuteAsync(IRevitContext revitContext, CancellationToken cancellationToken) =>
-        revitContext.RunInRevitAsync<object?>(app =>
+    protected override Task<WallCount> ExecuteAsync(IRevitContext revitContext, CancellationToken cancellationToken) =>
+        revitContext.RunInRevitAsync(app =>
         {
             var document = app.ActiveUIDocument.Document;
             return new WallCount { Count = new FilteredElementCollector(document).OfClass(typeof(Wall)).GetElementCount() };

@@ -9,6 +9,8 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- RS0016: public, but not in the PublicAPI files. RS0017: in the files, but gone. -->
+    <WarningsAsErrors>$(WarningsAsErrors);RS0016;RS0017;RS0025;RS0037</WarningsAsErrors>
 
     <!-- The SDK is a public CONTRACT, versioned independently of the plugin release. Bump these only
          when the contract (IRevitTask / IRevitContext / RevitPayload / RevitCommandAttribute) actually
@@ -30,8 +32,10 @@
               response shape from prose, and two commands can be checked for compatibility).
          1.3: added AnalyseTool.Sdk.Testing (additive — model tests: IModelTestSuite and its fluent builder,
               IModelTestContext, IModelAssert, Evidence, Units).
-         1.4: added IValueRule.NotMatches / NotOneOf and IModelAssert.NotEmpty(Element, BuiltInParameter)
-              (additive — what a standard forbids, and a required parameter by its id in a code test). -->
+         1.4: added RevitTask<TRequest, TResult> and RevitTask<TResult> (additive — typed commands over IRevitTask;
+              the host takes the schemas from the type arguments), IValueRule.NotMatches / NotOneOf and
+              IModelAssert.NotEmpty(Element, BuiltInParameter) (additive — what a standard forbids, and a required
+              parameter by its id in a code test). -->
     <AssemblyVersion>1.4.0.0</AssemblyVersion>
     <FileVersion>1.4.0.0</FileVersion>
 
@@ -41,7 +45,8 @@
     <!-- The version the Release workflow pushes to NuGet (Trusted Publishing; skip-duplicate, so an
          unchanged version is skipped). A published version is immutable, so each fix needs a new
          number to reach anyone. The docs (LLM.md §4.3, ONBOARDING §4.1) pin this number and move
-         with the release that pushes it — 1.3.0 went out with 2.1.0, 1.4.0 goes with the next. -->
+         with the release that pushes it — 1.4.0 goes out with the
+         release after 2.2.0. Once it is out, move the lines of PublicAPI.Unshipped.txt to PublicAPI.Shipped.txt. -->
     <Version>1.4.0</Version>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <Authors>Nikolai Davydov</Authors>
@@ -65,6 +70,13 @@
     <PackageReference Include="Newtonsoft.Json">
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
+    <!-- The public contract, line by line, in PublicAPI.Shipped.txt (what is on NuGet) and PublicAPI.Unshipped.txt
+         (what the next version adds): a change of it that is not in these files does not compile. -->
+    <PackageReference Include="Microsoft.CodeAnalysis.PublicApiAnalyzers">
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <AdditionalFiles Include="PublicAPI.Shipped.txt" />
+    <AdditionalFiles Include="PublicAPI.Unshipped.txt" />
   </ItemGroup>
 
   <ItemGroup>

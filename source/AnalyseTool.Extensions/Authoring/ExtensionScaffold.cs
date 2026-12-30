@@ -21,6 +21,19 @@ public enum ExtensionTemplate
     Page
 }
 
+/// <summary>What a new suite of model tests starts with.</summary>
+public enum ModelTestTemplate
+{
+    /// <summary>Three tests that show the three kinds.</summary>
+    Examples,
+
+    /// <summary>What a BIM coordinator checks in any model: warnings, links, CAD, rooms, views and sheets, what to purge.</summary>
+    ModelHealth,
+
+    /// <summary>Names as a BIM standard wants them: no leftovers of copying, no names nobody chose, masks to adapt.</summary>
+    Naming
+}
+
 /// <summary>Creates the files of a new extension: C# sources the host compiles, no project and no DLL.</summary>
 public static partial class ExtensionScaffold
 {
@@ -91,11 +104,33 @@ public static partial class ExtensionScaffold
 
                                         """;
 
-    /// <summary>The C# of a new suite of model tests: three tests that show the three kinds, ready to change.</summary>
-    public static string TestSuite(string name)
+    /// <summary>The name of a ready suite: Model health, Naming.</summary>
+    public static string TitleOf(ModelTestTemplate template)
+    {
+        return template switch
+        {
+            ModelTestTemplate.ModelHealth => "Model health",
+            ModelTestTemplate.Naming => "Naming",
+            _ => "Examples"
+        };
+    }
+
+    /// <summary>The C# of a new suite of model tests, ready to change.</summary>
+    public static string TestSuite(string name, ModelTestTemplate template = ModelTestTemplate.Examples)
     {
         var className = ToClassName(name);
         var title = name.Replace("\"", "\\\"", StringComparison.Ordinal);
+        if (template != ModelTestTemplate.Examples)
+        {
+            // Templates\<template>.cs: a suite that compiles as it is, its class named after the template
+            using var stream = typeof(ExtensionScaffold).Assembly.GetManifestResourceStream($"AnalyseTool.Extensions.{template}.cs")
+                               ?? throw new ArgumentOutOfRangeException(nameof(template), template, null);
+            using var reader = new StreamReader(stream);
+            return reader.ReadToEnd()
+                .Replace($"class {template} :", $"class {className} :", StringComparison.Ordinal)
+                .Replace($"s.Name(\"{TitleOf(template)}\")", $"s.Name(\"{title}\")", StringComparison.Ordinal);
+        }
+
         return $$"""
                  using AnalyseTool.Sdk.Testing;
                  using Autodesk.Revit.DB;
@@ -471,13 +506,12 @@ public static partial class ExtensionScaffold
                 using Autodesk.Revit.DB;
 
                 /// <summary>Called by index.html: counts the elements of a category in the active document.</summary>
-                [RevitCommand(Description = "{{literal}}", ReadOnly = true, InputType = typeof({{className}}Input), OutputType = typeof({{className}}Result))]
-                public sealed class {{className}} : IRevitTask
+                [RevitCommand(Description = "{{literal}}", ReadOnly = true)]
+                public sealed class {{className}} : RevitTask<{{className}}Input, {{className}}Result>
                 {
-                    public Task<object?> ExecuteAsync(IRevitContext revitContext, CancellationToken cancellationToken)
+                    protected override Task<{{className}}Result> ExecuteAsync({{className}}Input input, IRevitContext revitContext, CancellationToken cancellationToken)
                     {
-                        var input = revitContext.Payload.As<{{className}}Input>() ?? new {{className}}Input();
-                        return revitContext.RunInRevitAsync<object?>(app =>
+                        return revitContext.RunInRevitAsync(app =>
                         {
                             var document = app.ActiveUIDocument?.Document;
                             if (document is null)
@@ -516,13 +550,13 @@ public static partial class ExtensionScaffold
                 ///     The command of the button «{{id}}». Edit and save: AnalyseTool compiles it again and the button runs the new code.
                 ///     The text you return is shown after the click. AGENTS.md next to src\ says where the whole contract is.
                 /// </summary>
-                [RevitCommand(Description = "{{literal}}", ReadOnly = true, OutputType = typeof(string))]
-                public sealed class {{className}} : IRevitTask
+                [RevitCommand(Description = "{{literal}}", ReadOnly = true)]
+                public sealed class {{className}} : RevitTask<string>
                 {
-                    public Task<object?> ExecuteAsync(IRevitContext revitContext, CancellationToken cancellationToken)
+                    protected override Task<string> ExecuteAsync(IRevitContext revitContext, CancellationToken cancellationToken)
                     {
                         // The Revit API only inside RunInRevitAsync: it runs on the Revit thread, transactions allowed
-                        return revitContext.RunInRevitAsync<object?>(app =>
+                        return revitContext.RunInRevitAsync(app =>
                         {
                             var document = app.ActiveUIDocument?.Document;
                             if (document is null)

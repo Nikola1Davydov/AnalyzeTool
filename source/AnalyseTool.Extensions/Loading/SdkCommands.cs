@@ -1,11 +1,9 @@
 using System.Reflection;
 using System.Text.Json;
-using System.Text.Json.Nodes;
 using AnalyseTool.Hosting.Commands;
 using AnalyseTool.Hosting.Threading;
 using AnalyseTool.Sdk;
 using Autodesk.Revit.UI;
-using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -23,7 +21,8 @@ namespace AnalyseTool.Extensions.Loading;
 ///         <item>The name is <c>&lt;extension id&gt;.&lt;name&gt;</c>: the name from <c>[RevitCommand]</c>, otherwise the class name.</item>
 ///         <item>The payload reaches the command as <c>RevitPayload</c> over Newtonsoft, and the result goes back through Newtonsoft:
 ///         an extension of 1.x sends and receives the same JSON as before.</item>
-///         <item>AI clients see a command unless it says <c>HiddenFromMcp</c>; its input schema comes from <c>InputType</c>.</item>
+///         <item>AI clients see a command unless it says <c>HiddenFromMcp</c>; its schemas come from the type arguments of
+///         <c>RevitTask&lt;TRequest, TResult&gt;</c>, or from <c>InputType</c> and <c>OutputType</c>.</item>
 ///     </list>
 /// </remarks>
 internal static class SdkCommands
@@ -62,12 +61,18 @@ internal static class SdkCommands
 
             var attribute = type.GetCustomAttribute<RevitCommandAttribute>();
             var name = $"{extensionId}.{(string.IsNullOrWhiteSpace(attribute?.Name) ? type.Name : attribute!.Name)}";
+            var (request, result) = TypesOf(type);
+            if (request is not null && attribute?.InputType is { } declared && declared != request)
+            {
+                problems.Add($"{type.FullName} takes {request.Name}, but its [RevitCommand] says InputType = {declared.Name}: remove InputType.");
+            }
+
             var annotations = new CommandAnnotations(
                 ExposeToMcp: !(attribute?.HiddenFromMcp ?? false),
                 ReadOnly: attribute?.ReadOnly ?? false,
                 Destructive: attribute?.Destructive ?? false,
-                InputSchema: Schema(attribute?.InputType, problems) ?? EmptyObjectSchema,
-                OutputSchema: Schema(attribute?.OutputType, problems));
+                InputSchema: SdkSchemas.Input(request ?? attribute?.InputType, problems) ?? EmptyObjectSchema,
+                OutputSchema: SdkSchemas.Output(attribute?.OutputType ?? result, problems));
 
             // RequestType JsonElement: the transports pass the arguments as they came, the command reads them itself
             commands.Add(new CommandDescriptor(name, type, typeof(JsonElement), typeof(JsonElement), attribute?.Description, CreateInvoker(type))
@@ -77,6 +82,35 @@ internal static class SdkCommands
         }
 
         return commands;
+    }
+
+    /// <summary>The request and the result of a <c>RevitTask&lt;…&gt;</c>; nothing for a class that implements <c>IRevitTask</c> itself.</summary>
+    private static (Type? Request, Type? Result) TypesOf(Type type)
+    {
+        for (var current = type.BaseType; current is not null; current = current.BaseType)
+        {
+            if (!current.IsGenericType)
+            {
+                continue;
+            }
+
+            var definition = current.GetGenericTypeDefinition();
+            var arguments = current.GetGenericArguments();
+            if (definition == typeof(RevitTask<,>))
+            {
+                return (arguments[0], Known(arguments[1]));
+            }
+
+            if (definition == typeof(RevitTask<>))
+            {
+                return (null, Known(arguments[0]));
+            }
+        }
+
+        return (null, null);
+
+        // «object» says nothing about the result
+        static Type? Known(Type result) => result == typeof(object) ? null : result;
     }
 
     private static CommandInvoker CreateInvoker(Type type)
@@ -107,69 +141,6 @@ internal static class SdkCommands
         var json = result is JToken token ? token.ToString(Formatting.None) : JsonConvert.SerializeObject(result);
         using var document = JsonDocument.Parse(json);
         return document.RootElement.Clone();
-    }
-
-    private static JsonElement? Schema(Type? type, ICollection<string> problems)
-    {
-        if (type is null)
-        {
-            return null;
-        }
-
-        try
-        {
-            var schema = JsonNode.Parse(AIJsonUtilities.CreateJsonSchema(type).GetRawText())!;
-            RelaxNullableRequired(schema);
-            return System.Text.Json.JsonSerializer.SerializeToElement(schema);
-        }
-        catch (Exception exception)
-        {
-            problems.Add($"No JSON schema for {type.FullName}: {exception.Message}");
-            return null;
-        }
-    }
-
-    /// <summary>A nullable property is optional for a caller: «required» stays only for what cannot be null.</summary>
-    private static void RelaxNullableRequired(JsonNode node)
-    {
-        switch (node)
-        {
-            case JsonObject obj:
-                if (obj["required"] is JsonArray required && obj["properties"] is JsonObject properties)
-                {
-                    for (var index = required.Count - 1; index >= 0; index--)
-                    {
-                        if (required[index]?.GetValue<string>() is { } name && properties[name] is JsonObject property
-                                                                             && property["type"] is JsonArray kinds
-                                                                             && kinds.Any(kind => kind?.GetValue<string>() == "null"))
-                        {
-                            required.RemoveAt(index);
-                        }
-                    }
-
-                    if (required.Count == 0)
-                    {
-                        obj.Remove("required");
-                    }
-                }
-
-                foreach (var (_, child) in obj.ToList())
-                {
-                    if (child is not null)
-                    {
-                        RelaxNullableRequired(child);
-                    }
-                }
-
-                break;
-            case JsonArray array:
-                foreach (var child in array.OfType<JsonNode>())
-                {
-                    RelaxNullableRequired(child);
-                }
-
-                break;
-        }
     }
 
     private sealed class ProgressAdapter(IProgress<ProgressInfo> target) : IProgress<SdkProgressInfo>

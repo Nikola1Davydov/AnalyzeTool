@@ -30,6 +30,17 @@ public sealed class UpdateCheckTests
     }
 
     [Test]
+    public async Task ForbiddenByTheOrganization_AsksNobody()
+    {
+        var github = new FakeGitHub("""{ "tag_name": "9.0.0", "html_url": "x" }""");
+
+        var info = await new UpdateCheck(NewProfile(), github, new ManualTime(Monday), allowed: false).GetAsync("2.0.0", CancellationToken.None);
+
+        await Assert.That(info.Available).IsFalse();
+        await Assert.That(github.Requests).IsEqualTo(0);
+    }
+
+    [Test]
     public async Task SameOrOlderRelease_IsNotAvailable()
     {
         var check = new UpdateCheck(NewProfile(), new FakeGitHub("""{ "tag_name": "v2.0.0", "html_url": "x" }"""), new ManualTime(Monday));
