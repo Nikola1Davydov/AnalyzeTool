@@ -183,7 +183,7 @@ function ExtensionItem({
             <MenuPopover>
               <MenuList>
                 <MenuItem icon={<Open16Regular />} onClick={() => navigate(detail)}>
-                  Details and versions
+                  {extension.zone === "GitHub" ? "Details and code" : "Details and versions"}
                 </MenuItem>
                 <MenuItem
                   icon={<FolderOpen16Regular />}
@@ -194,9 +194,11 @@ function ExtensionItem({
                 <MenuItem icon={<ArrowClockwise16Regular />} onClick={() => actions.reload.mutate({ id: extension.id })}>
                   Reload
                 </MenuItem>
-                <MenuItem icon={<Delete16Regular />} onClick={() => void actions.remove(extension)}>
-                  Remove…
-                </MenuItem>
+                {extension.zone !== "GitHub" && (
+                  <MenuItem icon={<Delete16Regular />} onClick={() => void actions.remove(extension)}>
+                    Remove…
+                  </MenuItem>
+                )}
               </MenuList>
             </MenuPopover>
           </Menu>

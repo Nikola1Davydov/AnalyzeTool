@@ -27,6 +27,9 @@ public static class ExtensionErrorCodes
     /// <summary>The input is not valid: an id, a name, a path.</summary>
     public const string Invalid = "invalid";
 
+    /// <summary>GitHub cannot be reached or does not answer.</summary>
+    public const string GitHubUnavailable = "github_unavailable";
+
     /// <summary>No model test has this id.</summary>
     public const string TestNotFound = "test_not_found";
 

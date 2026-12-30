@@ -72,8 +72,10 @@ export function ExtensionDetailPage({ id, query }: { id: string; query: URLSearc
 function Detail({ extension, query }: { extension: ExtensionSummary; query: URLSearchParams }) {
   const notify = useNotify();
   const actions = useExtensionActions(() => navigate("/extensions"));
-  const versions = useExtensionVersions(extension.id);
-  const [tab, setTab] = useState<TabName>(query.get("tab") === "files" ? "files" : "versions");
+  // From GitHub: it only runs here, so there is nothing to save, restore or remove
+  const shared = extension.zone === "GitHub";
+  const versions = useExtensionVersions(extension.id, !shared);
+  const [tab, setTab] = useState<TabName>(shared || query.get("tab") === "files" ? "files" : "versions");
   const [fileTarget, setFileTarget] = useState<{ file: string; line?: number } | null>(
     query.get("file") ? { file: query.get("file")!, line: Number(query.get("line")) || undefined } : null,
   );
@@ -155,9 +157,11 @@ function Detail({ extension, query }: { extension: ExtensionSummary; query: URLS
               >
                 {extension.enabled ? "Turn off" : "Turn on"}
               </MenuItem>
-              <MenuItem icon={<Delete16Regular />} onClick={() => void actions.remove(extension)}>
-                Remove…
-              </MenuItem>
+              {!shared && (
+                <MenuItem icon={<Delete16Regular />} onClick={() => void actions.remove(extension)}>
+                  Remove…
+                </MenuItem>
+              )}
             </MenuList>
           </MenuPopover>
         </Menu>
@@ -227,10 +231,12 @@ function Detail({ extension, query }: { extension: ExtensionSummary; query: URLS
       )}
 
       <TabList selectedValue={tab} onTabSelect={(_, data) => setTab(data.value as TabName)} className="block">
-        <Tab value="versions">
-          Versions
-          {versionInfo?.changes.length ? <span className="tab-count">{versionInfo.changes.length}</span> : null}
-        </Tab>
+        {!shared && (
+          <Tab value="versions">
+            Versions
+            {versionInfo?.changes.length ? <span className="tab-count">{versionInfo.changes.length}</span> : null}
+          </Tab>
+        )}
         <Tab value="files">Code</Tab>
       </TabList>
 

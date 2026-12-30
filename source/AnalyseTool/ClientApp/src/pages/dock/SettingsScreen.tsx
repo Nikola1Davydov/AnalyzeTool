@@ -167,7 +167,7 @@ function FoldersSection() {
                   {root.path}
                 </button>
                 <span className="muted small">
-                  {root.zone === "Dev" ? " · yours" : " · packages"}
+                  {root.zone === "Dev" ? " · yours" : root.zone === "GitHub" ? " · from GitHub" : " · packages"}
                   {authoring ? " · new folders go here" : ""}
                 </span>
               </span>

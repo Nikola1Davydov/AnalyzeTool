@@ -23,6 +23,13 @@ export function KindBadge({ extension }: { extension: ExtensionSummary }) {
           </Badge>
         </Tooltip>
       )}
+      {extension.zone === "GitHub" && (
+        <Tooltip content="Shared on GitHub: it runs here, its author changes it" relationship="description">
+          <Badge appearance="outline" color="subtle" size="small">
+            GitHub
+          </Badge>
+        </Tooltip>
+      )}
     </span>
   );
 }
@@ -45,7 +52,7 @@ export function VersionBadge({ extension }: { extension: ExtensionSummary }) {
     );
   }
   const info = versions.data?.info;
-  if (!info?.available) return null;
+  if (!info?.available || extension.zone === "GitHub") return null;
   if (info.changes.length) {
     return (
       <Tooltip content={info.changes.map((change) => `${change.state}: ${change.file}`).join("\n")} relationship="description">

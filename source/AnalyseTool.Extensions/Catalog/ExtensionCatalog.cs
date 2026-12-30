@@ -72,17 +72,17 @@ public sealed class ExtensionCatalog(ExtensionPaths paths, string revitVersion)
         return paths.GetRoots().SelectMany(root => ScanRoot(root, problems)).ToList();
     }
 
-    /// <summary>The tab folders of the user's roots (not of packages), those without a button yet too.</summary>
-    public IReadOnlyList<ExtensionTab> GetTabs()
+    /// <summary>The tab folders of the user's roots — or of the repositories on GitHub —, those without a button yet too.</summary>
+    public IReadOnlyList<ExtensionTab> GetTabs(ExtensionZone zone = ExtensionZone.Dev)
     {
         var result = new List<ExtensionTab>();
-        foreach (var root in paths.GetRoots().Where(root => root.Zone == ExtensionZone.Dev && Directory.Exists(root.Path)))
+        foreach (var root in paths.GetRoots().Where(root => root.Zone == zone && Directory.Exists(root.Path)))
         {
             foreach (var directory in Directory.GetDirectories(root.Path).Where(ButtonFolder.IsTab))
             {
                 try
                 {
-                    result.Add(ButtonFolder.ReadTab(directory));
+                    result.Add(ReadTab(directory, zone));
                 }
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
                 {
@@ -94,9 +94,9 @@ public sealed class ExtensionCatalog(ExtensionPaths paths, string revitVersion)
     }
 
     /// <summary>Finds a tab of the user by its id (<c>sheets.tab</c>).</summary>
-    public ExtensionTab? FindTab(string id)
+    public ExtensionTab? FindTab(string id, ExtensionZone zone = ExtensionZone.Dev)
     {
-        return GetTabs().FirstOrDefault(tab => string.Equals(tab.Id, id, StringComparison.OrdinalIgnoreCase));
+        return GetTabs(zone).FirstOrDefault(tab => string.Equals(tab.Id, id, StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>
@@ -135,7 +135,7 @@ public sealed class ExtensionCatalog(ExtensionPaths paths, string revitVersion)
                 ExtensionTab tab;
                 try
                 {
-                    tab = ButtonFolder.ReadTab(directory);
+                    tab = ReadTab(directory, root.Zone);
                 }
                 catch (InvalidDataException exception)
                 {
@@ -242,13 +242,23 @@ public sealed class ExtensionCatalog(ExtensionPaths paths, string revitVersion)
                 kind == ExtensionKind.Dll ? ResolveEntryAssembly(manifest, directory, isLegacy) : null,
                 isLegacy ? [] : GetBinaryYears(directory))
             {
-                Tab = tab ?? (ButtonFolder.IsButton(directory) && ButtonFolder.TabDirectory(directory) is { } parent ? ButtonFolder.ReadTab(parent) : null)
+                Tab = tab ?? (ButtonFolder.IsButton(directory) && ButtonFolder.TabDirectory(directory) is { } parent ? ReadTab(parent, zone) : null)
             });
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
         {
             problems?.TryAdd(directory, exception.Message);
         }
+    }
+
+    /// <summary>
+    ///     Reads a tab. The id of a shared one names its repository too (<c>owner.repo:sheets.tab</c>): it can carry the name of
+    ///     a tab of the user, and is turned off or hidden on its own.
+    /// </summary>
+    private ExtensionTab ReadTab(string directory, ExtensionZone zone)
+    {
+        var tab = ButtonFolder.ReadTab(directory) with { Zone = zone };
+        return zone == ExtensionZone.GitHub && paths.RepositoryOf(directory) is { } repository ? tab with { Id = $"{repository.Replace('/', '.')}:{tab.Id}" } : tab;
     }
 
     private string? ResolveEntryAssembly(ExtensionManifest manifest, string directory, bool isLegacy)

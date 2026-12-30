@@ -67,6 +67,8 @@ export interface PaneFolder {
   parts?: PaneFolder[] | null;
   /** AnalyseTool's own folder: the user's tab named «AnalyseTool», on the same tab of the ribbon. */
   userTab?: PaneFolder | null;
+  /** The repository on GitHub (`owner/repo`) its buttons come from: they only run here. */
+  repository?: string | null;
 }
 
 export interface PaneOverview {

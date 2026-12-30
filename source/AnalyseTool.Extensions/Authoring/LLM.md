@@ -51,8 +51,9 @@ New buttons are laid out as pyRevit does it: the folders ARE the ribbon.
 
 - **A button folder is an extension of its own**: id `<tab>.<button>` (`sheets.renumber`), command
   `<tab>.<button>.<Class>` (`sheets.renumber.Renumber`) — in `AT.invoke` too. Its own build, its own versions.
-- `bundle.json` of a button is the button entry of §3 with two differences: `command` is the **class name only**, and
-  a page is `"page"` (not `entryHtml`). The tab and the panel are the folders it sits in — never a field.
+- `bundle.json` of a button is the button entry of §3 with two differences: `command` is the **class name only**
+  (the full name `<tab>.<button>.<Class>` runs a command of another button, and a name its C# does not have — `OpenWindow` —
+  one of AnalyseTool itself: such a button needs no C#), and a page is `"page"` (not `entryHtml`). The tab and the panel are the folders it sits in — never a field.
 - **Order**: `layout` lists folder names (or names); what it does not list follows alphabetically. Without any
   `bundle.json` the folder names are the names.
 - Moving a button = moving its folder (the pane does it, with its history). Into another tab its id changes, and
@@ -245,7 +246,7 @@ Call it from JS as `AT.invoke("acme.doors.CountDoors")`.
 | `ui.tab` / `ui.panel` | — | Ribbon placement. Default tab `"AnalyseTool"`, panel `"Extensions"`. |
 | `ui.button.name` | — | Button label (also the display name). |
 | `ui.button.command` | — | If set, clicking the button **runs this command** (shows the result in a dialog) instead of opening the HTML page. Use for command-only extensions that want a button. |
-| `ui.button.ribbon` / `ui.button.pane` | — | `false` keeps the button off the Revit ribbon (a tile of the AnalyseTool pane only) or out of the pane (ribbon only). Both default to on. Use `"ribbon": false` for buttons used now and then, so the ribbon stays short. |
+| `ui.button.ribbon` / `ui.button.pane` | — | `false` keeps the button off the Revit ribbon (a tile of the AnalyseTool pane only) or out of the pane (ribbon only). Both default to on. Use `"ribbon": false` for buttons used now and then, so the ribbon stays short — and for a command with a form: a click on the ribbon runs it without input. |
 | `ui.button.args` | — | The arguments the click passes to `command` — the JSON a page would send with `AT.invoke`, e.g. `{ "category": "OST_Doors" }`. Any pipeline command works, AnalyseTool's own too: `"command": "OpenWindow", "args": { "route": "/statistics" }`. AnalyseTool declares its own ribbon buttons exactly this way. |
 | `ui.dockable` | — | `true` = a **small interface**: the page opens inside the AnalyseTool pane (a screen with ‹ back to its folder), in a frame that provides `AT.invoke`. Without it (the default) a page opens in its own window. Rule: a few fields and a button → `dockable: true`; a big table, a report, a comparison → a window. A command that only needs a few values needs no page at all: give it an `InputType` and the pane builds the form from its schema. |
 | `schema` | — | Manifest FORMAT version, not yours. Absent = 1. Set `2` when you use `ui.buttons`. Older schemas keep loading. |
@@ -620,6 +621,34 @@ git tag v1.0.0 && git push --tags            # and on GitHub, with a Release att
 The tag must match `version` in `plugin.json`; `PackExtension` fails the build otherwise, because a
 mismatch would leave the update badge permanently wrong.
 
+### 7.0b Sharing tabs by a link to GitHub
+
+A tab is shared by pushing its folders to a public GitHub repository:
+
+```
+<repository>\
+    Sheets.tab\Numbering.panel\Renumber.pushbutton\...
+    Rooms.tab\...
+    bep-office.tests\...        model tests come along too
+```
+
+- **Push the files without the `.git` of the button folders.** Every button has a history of its own, and git pushes a folder
+  with a `.git` in it as an empty link. Copy the tab into the clone of the repository, again before every push:
+
+  ```
+  robocopy "%LOCALAPPDATA%\AnalyseTool\extensions\Sheets.tab" "D:\bim-buttons\Sheets.tab" /MIR /XD .git bin obj .editor
+  ```
+
+- **A colleague** opens the profile › **Packages and GitHub** › **Add from GitHub…**, pastes the link, sees the buttons and
+  confirms that they trust the author. The buttons are compiled on their computer and only run there: to change one, they copy
+  its folder into a tab of their own.
+- **Every push to the branch is an update.** AnalyseTool asks once a day and shows **Update**. To publish only what is ready,
+  give the link of a branch: `https://github.com/<owner>/<repository>/tree/stable`. A folder works too (`/tree/main/revit`).
+- An update that does not compile keeps the last good build running. A button whose id the colleague has already is skipped.
+- Never push a password or a key: the repository is public. Private repositories do not work yet.
+- **For an agent**: the commands behind this are not over MCP — adding someone's code is the user's decision. An extension of
+  zone `GitHub` is read-only (`extension_managed`): offer a copy in a tab of the user instead.
+
 ### 7.1 Publish (optional)
 
 For C# extensions built against the `AnalyseTool.Sdk` NuGet package, the SDK ships the whole
@@ -851,6 +880,9 @@ Realistic display style does not show the highlight: Shaded, Consistent Colors o
   give a test whose name may change an `.Id("…")`. **Ask the user before accepting failures**: it hides them.
 - **Results.** `passed` means nothing *new* failed; `failed`, `error` (the test threw — a bug in the test, not the
   model), `inconclusive` (Revit could not tell), `skipped` (`.Skip`, or `.Slow()` in a run with `includeSlow: false`).
+- **Severity** says how loud a failure is: `TestSeverity.Error` (the default: must be fixed) is red, `Warning` (should be
+  fixed) orange, `Info` (worth knowing) blue without a mark on the tile. The page counts them apart and lists the worst
+  first. The status stays `failed` for all three: read `severity` from `GetModelTests` when you report a run.
 - **Keep `Define` cheap**: it runs at every load and has no model. Collect in the lambdas.
 
 **The tests AnalyseTool comes with.** The folder **AnalyseTool** (id `analysetool-tests`,

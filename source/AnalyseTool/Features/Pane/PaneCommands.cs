@@ -69,6 +69,9 @@ public sealed record PaneFolder(string Id, string Name, bool BuiltIn, bool Enabl
     ///     same tab of the ribbon. The built-in buttons live in the add-in folder, the user's in theirs.
     /// </summary>
     public PaneFolder? UserTab { get; init; }
+
+    /// <summary>The repository on GitHub (<c>owner/repo</c>) its buttons come from: they only run here.</summary>
+    public string? Repository { get; init; }
 }
 
 /// <summary>Everything the pane shows.</summary>
@@ -135,7 +138,7 @@ public sealed class GetPaneButtons(ButtonCatalog catalog, ExtensionPaths paths, 
         }
 
         // A tab of the user named «AnalyseTool» is part of AnalyseTool's own folder, as its buttons are on its tab of the ribbon
-        var own = folders.FindIndex(folder => !folder.BuiltIn && folder.Id.EndsWith(ButtonFolder.TabSuffix, StringComparison.OrdinalIgnoreCase)
+        var own = folders.FindIndex(folder => !folder.BuiltIn && folder.CanAddButtons && folder.Id.EndsWith(ButtonFolder.TabSuffix, StringComparison.OrdinalIgnoreCase)
                                               && string.Equals(folder.Name, ButtonCatalog.DefaultTab, StringComparison.OrdinalIgnoreCase));
         var builtIn = folders.FindIndex(folder => folder.Id == ButtonCatalog.BuiltInId);
         if (own >= 0 && builtIn >= 0)
@@ -161,8 +164,8 @@ public sealed class GetPaneButtons(ButtonCatalog catalog, ExtensionPaths paths, 
         }
 
         var panels = tab.Panels.Select(panel => panel.Name).ToList();
-        return new PaneFolder(tab.Id, tab.Name, false, store?.IsEnabled(tab.Id) ?? true, [], buttons, true, null, tab.Directory, tab.Name,
-            panels.FirstOrDefault() ?? tab.Name, panels);
+        return new PaneFolder(tab.Id, tab.Name, false, store?.IsEnabled(tab.Id) ?? true, [], buttons, tab.Zone == ExtensionZone.Dev, null, tab.Directory, tab.Name,
+            panels.FirstOrDefault() ?? tab.Name, panels) { Repository = paths.RepositoryOf(tab.Directory) };
     }
 
     /// <summary>A folder with its buttons; a compiler error goes to the button whose file it is in, the rest stays the folder's.</summary>
@@ -205,7 +208,10 @@ public sealed class GetPaneButtons(ButtonCatalog catalog, ExtensionPaths paths, 
             ButtonCatalog.Panels(source),
             !source.BuiltIn && source.Extension.Kind != ExtensionKind.Dll && source.Extension.Zone != ExtensionZone.Dev
             && !string.Equals(ButtonCatalog.Place(source, new ExtensionButton()).Tab, ButtonCatalog.FolderName(source), StringComparison.Ordinal),
-            DllBuilds: source.Extension.Kind == ExtensionKind.Dll ? source.Extension.BinaryYears : null);
+            DllBuilds: source.Extension.Kind == ExtensionKind.Dll ? source.Extension.BinaryYears : null)
+        {
+            Repository = source.BuiltIn ? null : paths.RepositoryOf(source.Extension.Directory)
+        };
     }
 
     private static string Normalize(string path) => path.Replace('\\', '/').TrimStart('.', '/');

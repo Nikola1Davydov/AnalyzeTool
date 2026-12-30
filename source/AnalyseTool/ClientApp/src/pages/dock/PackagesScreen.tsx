@@ -10,6 +10,7 @@ import {
   extensionCommands,
 } from "../../api/extensions";
 import { messageOf, useActions } from "./Actions";
+import { GitHubSection } from "./GitHubSources";
 import { TileIcon } from "./Tile";
 
 /** After a change: the pane, the lists and the statistics read again — not the profile (the pane owns it). */
@@ -19,7 +20,7 @@ function useRefresh() {
 }
 
 /**
- * Packages: the extensions someone shared as a .zip, installed into extensions-dist. Your own folders are managed where they
+ * Packages: the buttons someone shares on GitHub, and the extensions shared as a .zip, installed into extensions-dist. Your own folders are managed where they
  * are — on the Folders screen; here only what comes from outside: install, turn off, remove.
  */
 export function PackagesScreen() {
@@ -66,6 +67,8 @@ export function PackagesScreen() {
 
   return (
     <div className="profile packages">
+      <GitHubSection />
+
       <section className="link-section">
         <button className="row-link" disabled={install.isPending} onClick={() => void installPackage()}>
           <span>📦 {install.isPending ? "Installing…" : "Install a package…"}</span>
@@ -75,7 +78,7 @@ export function PackagesScreen() {
       </section>
 
       <section>
-        <h2>Installed</h2>
+        <h2>Installed packages</h2>
         {list.isPending && <p className="muted small">Loading…</p>}
         {list.isError && <p className="error small">{list.error.message}</p>}
         {list.isSuccess && packages.length === 0 && <p className="muted small">No packages yet.</p>}
