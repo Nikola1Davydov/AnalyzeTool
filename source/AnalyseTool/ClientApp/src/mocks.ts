@@ -744,7 +744,7 @@ function testResult(testId: string, cases: ModelTestCase[], checked: number): Mo
   const inconclusive = cases.filter((item) => item.status === "inconclusive").length;
   const status = fresh ? "failed" : errors ? "error" : inconclusive ? "inconclusive" : "passed";
   const order = (item: ModelTestCase) => (item.status === "failed" && !item.inBaseline ? 0 : item.status === "error" ? 1 : item.status === "inconclusive" ? 2 : 3);
-  return { testId, status, checked, failed: failed.length, new: fresh, baseline, resolved: 0, inconclusive, errors, skip: null, cases: [...cases].sort((a, b) => order(a) - order(b)), truncated: false, milliseconds: 12 };
+  return { testId, status, checked, failed: failed.length, new: fresh, baseline, resolved: 0, inconclusive, errors, skip: null, cases: [...cases].sort((a, b) => order(a) - order(b)), truncated: false, milliseconds: 12, at: null };
 }
 
 function runTestsMock(request: RunModelTestsRequest): ModelTestRun {
@@ -792,8 +792,11 @@ function runTestsMock(request: RunModelTestsRequest): ModelTestRun {
       { at, newCases: steady.reduce((sum, r) => sum + r.new, 0), baselineCases: steady.reduce((sum, r) => sum + r.baseline, 0), failed: steady.filter((r) => r.status === "failed").length },
     ].slice(-30);
   }
-  lastTestRun = { model: "Projekt X – ARC.rvt", modelKey: "mock-model", at, milliseconds: 840, trigger: request.trigger ?? "page", full, totals, results, trend: testTrend };
-  return lastTestRun;
+  const run: ModelTestRun = { model: "Projekt X – ARC.rvt", modelKey: "mock-model", at, milliseconds: 840, trigger: request.trigger ?? "page", full, totals, results: results.map((result) => ({ ...result, at })), trend: testTrend };
+  // As on the C# side: the tests that did not run keep their latest results
+  const before = full ? [] : (lastTestRun?.results ?? []).filter((old) => !results.some((result) => result.testId === old.testId));
+  lastTestRun = { ...run, results: [...before, ...run.results] };
+  return run;
 }
 
 registerMocks({

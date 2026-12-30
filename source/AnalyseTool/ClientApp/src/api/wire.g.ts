@@ -1174,6 +1174,8 @@ export interface ModelTestResult {
   truncated: boolean;
   /** How long it took. */
   milliseconds: number;
+  /** When the run it comes from ended: the latest results of a model can come from several runs. */
+  at: string | null;
 }
 
 /** A run of tests on a model. */

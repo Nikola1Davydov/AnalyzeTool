@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.IO;
 using System.Text.Json;
@@ -30,7 +31,8 @@ public sealed class ModelTestService(ModelTestCatalog catalog, ExtensionPaths pa
     private const int TrendLength = 30;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
 
-    private ModelTestRun? _last;
+    // The latest results of every test, document by document: a run of one suite does not take away those of another
+    private readonly ConcurrentDictionary<string, ModelTestRun> _latest = new(StringComparer.Ordinal);
 
     /// <summary>Raised after a run: pages show it, whoever started it.</summary>
     public event EventHandler<ModelTestRun>? Completed;
@@ -41,8 +43,29 @@ public sealed class ModelTestService(ModelTestCatalog catalog, ExtensionPaths pa
     /// <summary>Gets the catalog of suites.</summary>
     public ModelTestCatalog Catalog => catalog;
 
-    /// <summary>Gets the latest run of this session; <see langword="null" /> before the first.</summary>
-    public ModelTestRun? LastRun => _last;
+    /// <summary>
+    ///     Gets the latest run of this session on the active document, with the latest result of every test, those of earlier
+    ///     runs too; <see langword="null" /> before the first, or without a document.
+    /// </summary>
+    public Task<ModelTestRun?> GetLatestAsync(CancellationToken cancellationToken)
+    {
+        return dispatcher.InvokeAsync(application =>
+        {
+            if (application.ActiveUIDocument?.Document is not { } document)
+            {
+                return null;
+            }
+
+            var access = new RevitModelAccess(document);
+            return _latest.GetValueOrDefault(DocumentOf(access.ModelKey, access.ModelTitle));
+        }, cancellationToken);
+    }
+
+    // A copy made with Save As has the key of its original, for the baseline: its results are its own
+    private static string DocumentOf(string modelKey, string modelTitle)
+    {
+        return $"{modelKey}|{modelTitle}";
+    }
 
     /// <summary>Runs the tests the options pick on the active document; the model is never changed.</summary>
     public async Task<ModelTestRun> RunAsync(ModelTestRunOptions options, string trigger, CancellationToken cancellationToken)
@@ -88,7 +111,8 @@ public sealed class ModelTestService(ModelTestCatalog catalog, ExtensionPaths pa
         Progress?.Invoke(this, new ModelTestProgress(tests.Count, tests.Count, null, null, null));
         var run = Summarize(tests, results, modelKey, modelTitle, options, trigger, history, stopwatch.ElapsedMilliseconds);
 
-        _last = run;
+        var known = catalog.Suites().SelectMany(suite => suite.Tests).Select(test => test.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        _latest.AddOrUpdate(DocumentOf(modelKey, modelTitle), run, (_, before) => Merge(before, run, known));
         // The statistics: every run counts, whoever started it. Written key by key: two ids differing
         // only by case (two suite classes may) must not fail the run after it finished
         var declared = new Dictionary<string, (string Test, string Suite, string ExtensionId)>(StringComparer.OrdinalIgnoreCase);
@@ -190,16 +214,6 @@ public sealed class ModelTestService(ModelTestCatalog catalog, ExtensionPaths pa
     internal static ModelTestRun Summarize(IReadOnlyList<(SuiteDefinition Suite, TestDefinition Test)> tests, IReadOnlyList<ModelTestResult> results, string modelKey,
         string modelTitle, ModelTestRunOptions options, string trigger, string? historyDirectory, long milliseconds)
     {
-        var totals = new ModelTestTotals(
-            results.Count,
-            results.Count(result => result.Status == "passed"),
-            results.Count(result => result.Status == "failed"),
-            results.Count(result => result.Status == "error"),
-            results.Count(result => result.Status == "inconclusive"),
-            results.Count(result => result.Status == "skipped"),
-            results.Sum(result => result.New),
-            results.Sum(result => result.Baseline),
-            results.Sum(result => result.Inconclusive));
         var at = DateTimeOffset.Now;
         var full = options.IsFull;
         ModelTestTrendPoint? point = null;
@@ -211,7 +225,34 @@ public sealed class ModelTestService(ModelTestCatalog catalog, ExtensionPaths pa
         }
 
         var trend = historyDirectory is null ? [] : Trend(historyDirectory, modelKey, point);
-        return new ModelTestRun(modelTitle, modelKey, at, milliseconds, trigger, full, totals, results, trend);
+        return new ModelTestRun(modelTitle, modelKey, at, milliseconds, trigger, full, Count(results), results.Select(result => result with { At = at }).ToList(), trend);
+    }
+
+    /// <summary>A run with the results of an earlier one for the tests it did not run; a full run has them all.</summary>
+    internal static ModelTestRun Merge(ModelTestRun before, ModelTestRun run, IReadOnlySet<string> known)
+    {
+        if (run.Full)
+        {
+            return run;
+        }
+
+        var ran = run.Results.Select(result => result.TestId).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var results = before.Results.Where(result => known.Contains(result.TestId) && !ran.Contains(result.TestId)).Concat(run.Results).ToList();
+        return run with { Results = results, Totals = Count(results) };
+    }
+
+    private static ModelTestTotals Count(IReadOnlyList<ModelTestResult> results)
+    {
+        return new ModelTestTotals(
+            results.Count,
+            results.Count(result => result.Status == "passed"),
+            results.Count(result => result.Status == "failed"),
+            results.Count(result => result.Status == "error"),
+            results.Count(result => result.Status == "inconclusive"),
+            results.Count(result => result.Status == "skipped"),
+            results.Sum(result => result.New),
+            results.Sum(result => result.Baseline),
+            results.Sum(result => result.Inconclusive));
     }
 
     /// <summary>Picks the tests of a run, in the order of the suites.</summary>

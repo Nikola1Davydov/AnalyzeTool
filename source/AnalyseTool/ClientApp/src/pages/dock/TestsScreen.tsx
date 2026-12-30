@@ -1,5 +1,5 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useContext, useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useContext, useState } from "react";
 import { bridge } from "revit-bridge";
 import type { ExtensionSummary } from "../../api/extensions";
 import {
@@ -11,7 +11,6 @@ import {
   type ModelTestTemplate,
   bundledTestsId,
   modelTestCommands,
-  modelTestsRanEvent,
   modelTestTemplates,
 } from "../../api/modelTests";
 import { appQueryKey, useAppQuery } from "../../revit/hooks";
@@ -19,6 +18,7 @@ import { appCommands } from "../../api/app";
 import { usePolicy } from "../../revit/policy";
 import { messageOf, SHEET_FORM, useActions } from "./Actions";
 import { EditContext } from "./edit";
+import { useLatestRun } from "../modelTests/latestRun";
 import { RunProgress, useRunProgress } from "../modelTests/RunProgress";
 import { describeNew, newBySeverity, type NewBySeverity } from "../modelTests/severity";
 import { Tile, TileIcon } from "./Tile";
@@ -62,16 +62,6 @@ function badgeOf(fresh: NewBySeverity) {
   return fresh.Error ? "failing" : fresh.Warning ? "warning" : null;
 }
 
-/** The latest run, kept fresh: a run from an AI client or another window updates the badges here too. */
-function useLatestRun() {
-  const queryClient = useQueryClient();
-  useEffect(() => bridge.on(modelTestsRanEvent, () => void queryClient.invalidateQueries({ queryKey: ["modelTestResults"] })), [queryClient]);
-  return useQuery({
-    queryKey: ["modelTestResults"],
-    queryFn: ({ signal }) => bridge.invoke<ModelTestRun | null>(modelTestCommands.GetModelTestResults, null, { signal }),
-  });
-}
-
 /**
  * The first screen of the Tests tab, laid out like the folders of Tools: a project is a folder, its suites are inside. A tile
  * shows a dot for the new failures of the latest run: red for errors, orange for warnings.
@@ -105,7 +95,7 @@ export function TestsScreen({ onOpen, onGuide }: { onOpen: (id: string) => void;
             <Tile
               key={folder.id}
               label={folder.name}
-              title={`${folder.name}${folder.id === bundledTestsId ? " — installed with AnalyseTool" : ""}\n${folder.suites.length} suite(s), ${count} test(s)${news ? `\n${news} in the latest run` : ""}`}
+              title={`${folder.name}${folder.id === bundledTestsId ? " — installed with AnalyseTool" : ""}\n${folder.suites.length} suite(s), ${count} test(s)${news ? `\n${news} in the latest results` : ""}`}
               icon={
                 <span className="tile-icon folder-icon">
                   {folder.suites.slice(0, 4).map((suite) => (
@@ -162,7 +152,8 @@ export function TestFolderScreen({ folder, onOpen }: { folder: string; onOpen: (
     setRunning(true);
     try {
       const run = await bridge.invoke<ModelTestRun>(modelTestCommands.RunModelTests, { suite: folder, includeSlow: true, trigger: "page" });
-      queryClient.setQueryData(["modelTestResults"], run);
+      // Asked for again, not set: the host adds the results of the other folders
+      void queryClient.invalidateQueries({ queryKey: ["modelTestResults"] });
       const ranResults = new Map(run.results.map((result) => [result.testId, result]));
       const fresh = newBySeverity((found?.suites ?? []).flatMap((suite) => suite.tests), (id) => ranResults.get(id));
       const news = describeNew(fresh);

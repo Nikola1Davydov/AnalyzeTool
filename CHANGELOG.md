@@ -20,6 +20,7 @@
 - 🧩 **Commands in `_shared\` work for buttons that have only a page**, and «Move to…» takes the base classes of a command along.
 - 🤖 **A command that returns nothing is no longer a failed one** for strict AI clients.
 - ▶️ **Run one test from its row** in the list. Isolate and Selection box for all its failures are under ⓘ.
+- 🧠 **Results of a suite stay when another one runs**, for every document until Revit closes; a suite shows when it ran.
 - 🗑 **Removing a button or folder no longer stops halfway** when another program holds one of its files.
 
 ## [2.2.0] / 2026-12-30

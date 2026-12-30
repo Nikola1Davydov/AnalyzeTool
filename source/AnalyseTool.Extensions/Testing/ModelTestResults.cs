@@ -103,6 +103,7 @@ public sealed record ModelTestCase(
 /// <param name="Cases">The cases that did not pass, new failures first; at most the limit of the run.</param>
 /// <param name="Truncated">There were more cases than <paramref name="Cases" /> holds.</param>
 /// <param name="Milliseconds">How long it took.</param>
+/// <param name="At">When the run it comes from ended: the latest results of a model can come from several runs.</param>
 public sealed record ModelTestResult(
     string TestId,
     [property: WireValues("passed", "failed", "error", "inconclusive", "skipped")] string Status,
@@ -116,7 +117,8 @@ public sealed record ModelTestResult(
     string? Skip,
     IReadOnlyList<ModelTestCase> Cases,
     bool Truncated,
-    long Milliseconds);
+    long Milliseconds,
+    DateTimeOffset? At = null);
 
 /// <summary>The counts of a run.</summary>
 public sealed record ModelTestTotals(int Tests, int Passed, int Failed, int Errors, int Inconclusive, int Skipped, int NewCases, int BaselineCases, int InconclusiveCases);
