@@ -36,6 +36,10 @@ AnalyseTool.Sdk.RevitCommandAttribute.RevitCommandAttribute(string! name) -> voi
 AnalyseTool.Sdk.RevitPayload
 AnalyseTool.Sdk.RevitPayload.As<T>() -> T?
 AnalyseTool.Sdk.RevitPayload.RawJson.get -> string!
+AnalyseTool.Sdk.RevitTask<TRequest, TResult>
+AnalyseTool.Sdk.RevitTask<TRequest, TResult>.RevitTask() -> void
+AnalyseTool.Sdk.RevitTask<TResult>
+AnalyseTool.Sdk.RevitTask<TResult>.RevitTask() -> void
 AnalyseTool.Sdk.Testing.Evidence
 AnalyseTool.Sdk.Testing.Evidence.Box.get -> Autodesk.Revit.DB.Outline?
 AnalyseTool.Sdk.Testing.Evidence.Box.set -> void
@@ -64,6 +68,7 @@ AnalyseTool.Sdk.Testing.IModelAssert
 AnalyseTool.Sdk.Testing.IModelAssert.Empty<TItem>(System.Collections.Generic.IEnumerable<TItem>! items, string! message) -> void
 AnalyseTool.Sdk.Testing.IModelAssert.Fail(string! message, AnalyseTool.Sdk.Testing.Evidence? evidence = null) -> void
 AnalyseTool.Sdk.Testing.IModelAssert.Inconclusive(string! reason, AnalyseTool.Sdk.Testing.Evidence? evidence = null) -> void
+AnalyseTool.Sdk.Testing.IModelAssert.NotEmpty(Autodesk.Revit.DB.Element! element, Autodesk.Revit.DB.BuiltInParameter parameter) -> void
 AnalyseTool.Sdk.Testing.IModelAssert.NotEmpty(Autodesk.Revit.DB.Element! element, string! parameter) -> void
 AnalyseTool.Sdk.Testing.IModelAssert.True(bool condition, string! message, AnalyseTool.Sdk.Testing.Evidence? evidence = null) -> void
 AnalyseTool.Sdk.Testing.IModelTestContext
@@ -93,6 +98,8 @@ AnalyseTool.Sdk.Testing.IValueRule<T>.FixValue(string! value) -> AnalyseTool.Sdk
 AnalyseTool.Sdk.Testing.IValueRule<T>.InRange(double min, double max) -> AnalyseTool.Sdk.Testing.IValueRule<T!>!
 AnalyseTool.Sdk.Testing.IValueRule<T>.Matches(string! pattern) -> AnalyseTool.Sdk.Testing.IValueRule<T!>!
 AnalyseTool.Sdk.Testing.IValueRule<T>.NotEmpty() -> AnalyseTool.Sdk.Testing.IValueRule<T!>!
+AnalyseTool.Sdk.Testing.IValueRule<T>.NotMatches(string! pattern) -> AnalyseTool.Sdk.Testing.IValueRule<T!>!
+AnalyseTool.Sdk.Testing.IValueRule<T>.NotOneOf(params string![]! values) -> AnalyseTool.Sdk.Testing.IValueRule<T!>!
 AnalyseTool.Sdk.Testing.IValueRule<T>.OneOf(params string![]! values) -> AnalyseTool.Sdk.Testing.IValueRule<T!>!
 AnalyseTool.Sdk.Testing.IValueRule<T>.Unique() -> AnalyseTool.Sdk.Testing.IValueRule<T!>!
 AnalyseTool.Sdk.Testing.TestSeverity
@@ -100,6 +107,8 @@ AnalyseTool.Sdk.Testing.TestSeverity.Error = 2 -> AnalyseTool.Sdk.Testing.TestSe
 AnalyseTool.Sdk.Testing.TestSeverity.Info = 0 -> AnalyseTool.Sdk.Testing.TestSeverity
 AnalyseTool.Sdk.Testing.TestSeverity.Warning = 1 -> AnalyseTool.Sdk.Testing.TestSeverity
 AnalyseTool.Sdk.Testing.Units
+abstract AnalyseTool.Sdk.RevitTask<TRequest, TResult>.ExecuteAsync(TRequest! request, AnalyseTool.Sdk.IRevitContext! revitContext, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<TResult>!
+abstract AnalyseTool.Sdk.RevitTask<TResult>.ExecuteAsync(AnalyseTool.Sdk.IRevitContext! revitContext, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<TResult>!
 override AnalyseTool.Sdk.ProgressInfo.Equals(object? obj) -> bool
 override AnalyseTool.Sdk.ProgressInfo.GetHashCode() -> int
 override AnalyseTool.Sdk.ProgressInfo.ToString() -> string!
