@@ -37,6 +37,16 @@
         <decimal value="0"/>
       </disabledValue>
     </policy>
+    <policy name="AiPagesAllowed" class="Both" displayName="$(string.AiPagesAllowed)" explainText="$(string.AiPagesAllowed_Explain)" key="SOFTWARE\Policies\AnalyseTool" valueName="AiPagesAllowed">
+      <parentCategory ref="AnalyseTool"/>
+      <supportedOn ref="SUPPORTED_2_3"/>
+      <enabledValue>
+        <decimal value="1"/>
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0"/>
+      </disabledValue>
+    </policy>
     <policy name="OwnButtonsAllowed" class="Both" displayName="$(string.OwnButtonsAllowed)" explainText="$(string.OwnButtonsAllowed_Explain)" key="SOFTWARE\Policies\AnalyseTool" valueName="OwnButtonsAllowed">
       <parentCategory ref="AnalyseTool"/>
       <supportedOn ref="SUPPORTED_2_3"/>

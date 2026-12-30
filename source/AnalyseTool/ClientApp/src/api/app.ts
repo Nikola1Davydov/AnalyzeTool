@@ -19,6 +19,7 @@ export const appCommands = {
   GetAppInfo: "GetAppInfo",
   SetMcpEnabled: "SetMcpEnabled",
   SetScriptingEnabled: "SetScriptingEnabled",
+  SetAiPagesEnabled: "SetAiPagesEnabled",
   GetUpdate: "GetUpdate",
   OpenPath: "OpenPath",
   BrowseFolder: "BrowseFolder",

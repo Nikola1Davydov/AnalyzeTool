@@ -77,6 +77,11 @@ function McpSection() {
     onSuccess: () => void client.invalidateQueries({ queryKey: ["appInfo"] }),
     onError: (error) => actions.toast(messageOf(error), "error"),
   });
+  const setPages = useMutation({
+    mutationFn: (enabled: boolean) => bridge.invoke<McpInfo>(appCommands.SetAiPagesEnabled, { enabled }),
+    onSuccess: () => void client.invalidateQueries({ queryKey: ["appInfo"] }),
+    onError: (error) => actions.toast(messageOf(error), "error"),
+  });
   const mcp = info.data?.mcp;
   const policy = usePolicy();
 
@@ -116,6 +121,24 @@ function McpSection() {
             or delete anything in the model, and read or write files on this computer. A run is one undo step, and every run is
             written to <span className="mono">%LOCALAPPDATA%\AnalyseTool\scripts</span>. Turn it on only for a client you
             trust, and try changes on a copy of the model.
+          </p>
+          <label className="switch-row">
+            <span>Let AI clients use the pages of my buttons</span>
+            <button
+              role="switch"
+              aria-checked={!!mcp.pages}
+              className={`switch ${mcp.pages ? "on" : ""}`}
+              disabled={setPages.isPending || !policy.aiPages}
+              onClick={() => setPages.mutate(!mcp.pages)}
+            >
+              <span className="switch-knob" />
+            </button>
+          </label>
+          {policy.aiClients && !policy.aiPages && <ManagedNote>Using the pages of buttons is turned off.</ManagedNote>}
+          <p className="muted small">
+            A client opens the page of one of your own buttons in a window of its own, reads it, clicks and types. A click does what the
+            button on the page does, also in the model. Such a page calls only commands that are open to AI clients; the windows you
+            opened are never touched.
           </p>
           <dl className="key-list">
             <dt>State</dt>

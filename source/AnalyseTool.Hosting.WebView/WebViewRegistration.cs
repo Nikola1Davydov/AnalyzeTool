@@ -1,5 +1,6 @@
 using Autodesk.Revit.UI;
 using AnalyseTool.Hosting.Commands;
+using AnalyseTool.Hosting.WebView.Automation;
 using AnalyseTool.Hosting.WebView.ClientApp;
 using AnalyseTool.Hosting.WebView.Controls;
 using AnalyseTool.Hosting.WebView.Runtime;
@@ -21,7 +22,7 @@ public static class WebViewRegistration
     extension<TBuilder>(TBuilder builder) where TBuilder : IHostApplicationBuilder
     {
         /// <summary>
-        ///     Adds <see cref="IWindows" />, <see cref="IWebViewEvents" />, the shared WebView2 environment and, optionally, the
+        ///     Adds <see cref="IWindows" />, <see cref="IPageAutomation" />, <see cref="IWebViewEvents" />, the shared WebView2 environment and, optionally, the
         ///     dock pane.
         /// </summary>
         /// <param name="application">The application Revit passed to the add-in at startup.</param>
@@ -73,6 +74,7 @@ public static class WebViewRegistration
             }
 
             builder.Services.AddSingleton<IWindows, WindowManager>();
+            builder.Services.AddSingleton<IPageAutomation, PageAutomation>();
             return builder;
         }
     }

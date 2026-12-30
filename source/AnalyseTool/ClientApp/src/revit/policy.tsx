@@ -6,7 +6,7 @@ import type { PolicyInfo } from "../api/wire.g";
 // What the organization allows (OrganizationPolicy in C#). The pages only hide or lock what is forbidden:
 // the commands refuse it themselves.
 
-const everything: PolicyInfo = { aiClients: true, executeCode: true, ownButtons: true, gitHubButtons: true, gitHubAuthors: [], updateCheck: true };
+const everything: PolicyInfo = { aiClients: true, executeCode: true, aiPages: true, ownButtons: true, gitHubButtons: true, gitHubAuthors: [], updateCheck: true };
 
 /** The rules of the organization; everything is allowed until they are read, and when there are none. */
 export function usePolicy(): PolicyInfo {

@@ -17,6 +17,8 @@ Make a working Revit button for: $ARGUMENTS
    user has to enter or choose something or see a table; `Command` when one click does it all.
 5. Write the C# (and the page) in the folder it returned. Keep it to what was asked; read-only unless the task is to
    change the model.
-6. `BuildExtension` until it has no errors, then try it with `RunCommand { name: "<tab>.<button>.<Class>", payload }` (dry run first). Then tell the user the button is on the ribbon and in the AnalyseTool pane
+6. `BuildExtension` until it has no errors, then try it with `RunCommand { name: "<tab>.<button>.<Class>", payload }` (dry run first).
+   Has it a page, try that too: `OpenButtonPage`, then `ActOnPage`. `ai_pages_off` means the user has not allowed it: say where
+   they can, and go on without. Then tell the user the button is on the ribbon and in the AnalyseTool pane
    under that tab, and how to try it. Once the run shows it works, save a version (`SaveExtensionVersion`) with a
    message that says what the button does — restore is always there, so a version never needs asking.

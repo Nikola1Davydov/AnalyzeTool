@@ -11,6 +11,8 @@
         <OutputType>Exe</OutputType>
         <!-- The module references the x64 Revit API; without it Revit 2025 builds warn about the architecture mismatch -->
         <PlatformTarget>x64</PlatformTarget>
+        <!-- PageDriverTests: a WebView2 needs a window -->
+        <UseWPF>true</UseWPF>
         <EnableTUnitPolyfills>false</EnableTUnitPolyfills>
         <!-- DescribeApi reads XML documentation: ApiReferenceTests describe this assembly with its own -->
         <GenerateDocumentationFile>true</GenerateDocumentationFile>
@@ -20,6 +22,7 @@
     </PropertyGroup>
 
     <ItemGroup>
+        <Using Include="System.IO"/> <!-- UseWPF leaves it out -->
         <PackageReference Include="TUnit"/>
         <PackageReference Include="Microsoft.Extensions.Hosting"/>
         <!-- The MCP client of the SDK talks to the module's server as Claude Code would -->

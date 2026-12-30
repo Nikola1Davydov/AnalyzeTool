@@ -260,10 +260,11 @@ const update: UpdateInfo = {
 // `?managed` in the address: how the pages look when the organization locked everything
 const managed = typeof location !== "undefined" && location.href.includes("managed");
 const policy: PolicyInfo = {
-  aiClients: !managed, executeCode: !managed, ownButtons: !managed, gitHubButtons: true, gitHubAuthors: managed ? ["acme", "acme-lab/buttons"] : [], updateCheck: !managed,
+  aiClients: !managed, executeCode: !managed, aiPages: !managed, ownButtons: !managed, gitHubButtons: true, gitHubAuthors: managed ? ["acme", "acme-lab/buttons"] : [], updateCheck: !managed,
 };
 const mcp: McpInfo = {
   scripting: false,
+  pages: false,
   enabled: !managed,
   state: managed ? "off" : "listening",
   url: mcpUrl,
@@ -873,6 +874,11 @@ registerMocks({
   SetScriptingEnabled: async (payload) => {
     await delay(200);
     mcp.scripting = (payload as { enabled: boolean }).enabled;
+    return { ...mcp };
+  },
+  SetAiPagesEnabled: async (payload) => {
+    await delay(200);
+    mcp.pages = (payload as { enabled: boolean }).enabled;
     return { ...mcp };
   },
   OpenPath: (payload) => {

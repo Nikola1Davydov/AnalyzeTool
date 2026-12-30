@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Windows.Threading;
 using AnalyseTool.Hosting.Commands;
+using AnalyseTool.Hosting.WebView.Automation;
 using AnalyseTool.Hosting.WebView.ClientApp;
 using Microsoft.Extensions.Logging;
 using Microsoft.Web.WebView2.Core;
@@ -53,6 +54,15 @@ internal sealed partial class WebViewTransport(
     ILogger logger)
 {
     private readonly ConcurrentDictionary<string, CancellationTokenSource> _calls = new();
+
+    /// <summary>
+    ///     The commands the page may call; <see langword="null" /> for all. A page an AI client operates gets only what the
+    ///     client may call itself: otherwise a page it wrote could turn on what the user turned off.
+    /// </summary>
+    public Func<string, bool>? AllowsCommand { get; init; }
+
+    /// <summary>Whether a command of the page still runs.</summary>
+    public bool IsBusy => !_calls.IsEmpty;
 
     public void Attach()
     {
@@ -113,6 +123,13 @@ internal sealed partial class WebViewTransport(
     private async Task RunAsync(WebMessage message)
     {
         var id = message.Id!;
+        if (AllowsCommand?.Invoke(message.Command!) == false)
+        {
+            LogCommandNotForAi(logger, message.Command!);
+            Respond(id, new CommandResult(null, new CommandError(PageErrorCodes.CommandNotForAi, $"An AI client uses this page, and '{message.Command}' is not open to AI clients: only the user can run it.")));
+            return;
+        }
+
         using var cancellation = new CancellationTokenSource();
         _calls[id] = cancellation;
 
@@ -190,6 +207,9 @@ internal sealed partial class WebViewTransport(
             // The window or pane was closed while the command ran — nobody is listening
         }
     }
+
+    [LoggerMessage(LogLevel.Warning, "Refused {Command}: an AI client uses the page, and the command is not open to AI clients")]
+    private static partial void LogCommandNotForAi(ILogger logger, string command);
 
     [LoggerMessage(LogLevel.Warning, "Dropped a message from a foreign origin {Origin}")]
     private static partial void LogForeignMessage(ILogger logger, string origin);

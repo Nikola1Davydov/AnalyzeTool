@@ -11,6 +11,9 @@ public static class PolicyNames
     /// <summary>AI clients may run any C# (<c>ExecuteCode</c>).</summary>
     public const string ExecuteCodeAllowed = "ExecuteCodeAllowed";
 
+    /// <summary>AI clients may open and operate the pages of the user's buttons.</summary>
+    public const string AiPagesAllowed = "AiPagesAllowed";
+
     /// <summary>Users may have buttons of their own: create them, add folders of them, install packages.</summary>
     public const string OwnButtonsAllowed = "OwnButtonsAllowed";
 
@@ -27,7 +30,7 @@ public static class PolicyNames
     public const string CompanyFolders = "CompanyFolders";
 
     /// <summary>Every switch.</summary>
-    public static IReadOnlyList<string> Switches { get; } = [AiClientsAllowed, ExecuteCodeAllowed, OwnButtonsAllowed, GitHubButtonsAllowed, UpdateCheckAllowed];
+    public static IReadOnlyList<string> Switches { get; } = [AiClientsAllowed, ExecuteCodeAllowed, AiPagesAllowed, OwnButtonsAllowed, GitHubButtonsAllowed, UpdateCheckAllowed];
 
     /// <summary>Every list.</summary>
     public static IReadOnlyList<string> Lists { get; } = [GitHubAuthors, CompanyFolders];
@@ -52,6 +55,9 @@ public sealed class OrganizationPolicy
     /// <summary>Whether AI clients and pages may run any C#.</summary>
     public bool ExecuteCodeAllowed { get; init; } = true;
 
+    /// <summary>Whether AI clients may open and operate the pages of the user's buttons.</summary>
+    public bool AiPagesAllowed { get; init; } = true;
+
     /// <summary>Whether the user may have buttons of their own.</summary>
     public bool OwnButtonsAllowed { get; init; } = true;
 
@@ -74,6 +80,7 @@ public sealed class OrganizationPolicy
         {
             AiClientsAllowed = Allowed(PolicyNames.AiClientsAllowed),
             ExecuteCodeAllowed = Allowed(PolicyNames.ExecuteCodeAllowed),
+            AiPagesAllowed = Allowed(PolicyNames.AiPagesAllowed),
             OwnButtonsAllowed = Allowed(PolicyNames.OwnButtonsAllowed),
             GitHubButtonsAllowed = Allowed(PolicyNames.GitHubButtonsAllowed),
             UpdateCheckAllowed = Allowed(PolicyNames.UpdateCheckAllowed),
