@@ -19,6 +19,7 @@ import { errorText, useNotify } from "../../components/notify";
 import { Page } from "../../components/Page";
 import { useAppAction } from "../../components/useAppAction";
 import { useAppQuery } from "../../revit/hooks";
+import { ManagedNote, usePolicy } from "../../revit/policy";
 
 /** The add-in's own preferences: MCP for AI clients, and the folders extensions load from. */
 export function SettingsPage() {
@@ -43,6 +44,7 @@ function McpSection() {
     failure: "Could not change the MCP server",
   });
   const mcp = info.data?.mcp;
+  const policy = usePolicy();
   const state = mcp ? stateText[mcp.state] : null;
   // Asked on but not running: it did not start
   const didNotStart = mcp && mcp.enabled && mcp.state === "off";
@@ -62,13 +64,14 @@ function McpSection() {
         {mcp && (
           <Switch
             checked={mcp.enabled}
-            disabled={setEnabled.isPending}
+            disabled={setEnabled.isPending || !policy.aiClients}
             label={mcp.enabled ? "On" : "Off"}
             onChange={(_, data) => setEnabled.mutate({ enabled: data.checked })}
           />
         )}
       </div>
 
+      {!policy.aiClients && <ManagedNote>AI clients are turned off.</ManagedNote>}
       {info.isPending && <Spinner size="small" />}
       {info.isError && <Text className="error-text">{errorText(info.error)}</Text>}
 
@@ -100,7 +103,7 @@ function McpSection() {
               <MessageBarBody>Another program uses the port. Close it, or restart Revit to pick the port again.</MessageBarBody>
             </MessageBar>
           )}
-          {mcp.claudeCode && (
+          {mcp.claudeCode && policy.aiClients && (
             <div className="block">
               <Text weight="semibold">Connect Claude Code</Text>
               <Text className="muted small block-text">Run this once in a terminal:</Text>
@@ -118,6 +121,7 @@ function McpSection() {
 }
 
 function FoldersSection() {
+  const policy = usePolicy();
   const roots = useAppQuery<ExtensionRoots>(extensionCommands.GetExtensionRoots);
   const notify = useNotify();
   const confirm = useConfirm();
@@ -168,10 +172,11 @@ function FoldersSection() {
             Every subfolder of these is an extension. Add a network share or a git checkout to share buttons with your team.
           </Text>
         </div>
-        <Button icon={<Add16Regular />} onClick={() => void addFolder()} disabled={add.isPending}>
+        <Button icon={<Add16Regular />} onClick={() => void addFolder()} disabled={add.isPending || !policy.ownButtons}>
           Add folder…
         </Button>
       </div>
+      {!policy.ownButtons && <ManagedNote>Buttons of your own are turned off; the files of the ones you have stay where they are.</ManagedNote>}
       {roots.isPending && <Spinner size="small" />}
       {roots.isError && <Text className="error-text">{errorText(roots.error)}</Text>}
       {roots.data && (
@@ -187,7 +192,7 @@ function FoldersSection() {
                     </Link>
                     <span className="badges list-badges">
                       <Badge appearance="outline" size="small" color={root.zone === "Dev" ? "brand" : "informative"}>
-                        {root.zone === "Dev" ? "yours" : root.zone === "GitHub" ? "from GitHub" : "installed"}
+                        {root.zone === "Dev" ? "yours" : root.zone === "GitHub" ? "from GitHub" : root.zone === "Company" ? "from your organization" : "installed"}
                       </Badge>
                       {root.isDefault && (
                         <Badge appearance="tint" size="small" color="subtle">
@@ -215,7 +220,7 @@ function FoldersSection() {
                         onClick={() => openPath(root.path).catch((error) => notify.failed(error))}
                       />
                     </Tooltip>
-                    {!root.isDefault && (
+                    {!root.isDefault && root.zone !== "Company" && (
                       <Tooltip content="Stop loading this folder" relationship="label">
                         <Button size="small" appearance="subtle" icon={<Delete16Regular />} onClick={() => void removeFolder(root.path)} />
                       </Tooltip>

@@ -7,6 +7,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using AnalyseTool.Hosting.Mcp.Tools;
+using AnalyseTool.Hosting.Policy;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -67,7 +68,8 @@ internal sealed partial class McpHttpServer(
     IHostEnvironment environment,
     IServiceProvider services,
     ILoggerFactory loggerFactory,
-    McpPeers peers) : IHostedService, IMcpEndpoint, IAsyncDisposable
+    McpPeers peers,
+    OrganizationPolicy? policy = null) : IHostedService, IMcpEndpoint, IAsyncDisposable
 {
     private const string EndpointPath = "/mcp";
     private const string SessionIdHeader = "Mcp-Session-Id";
@@ -117,7 +119,7 @@ internal sealed partial class McpHttpServer(
     /// <inheritdoc />
     public Task StartAsync(CancellationToken cancellationToken)
     {
-        if (!(options.Value.Enabled ?? environment.IsDevelopment()))
+        if (policy?.AiClientsAllowed == false || !(options.Value.Enabled ?? environment.IsDevelopment()))
         {
             LogDisabled(_logger);
             return Task.CompletedTask;
@@ -130,6 +132,7 @@ internal sealed partial class McpHttpServer(
     /// <inheritdoc />
     public async Task<McpEndpointInfo> SetEnabledAsync(bool enabled, CancellationToken cancellationToken)
     {
+        OrganizationPolicy.Require(!enabled || policy?.AiClientsAllowed != false, "AI clients");
         await _switching.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {

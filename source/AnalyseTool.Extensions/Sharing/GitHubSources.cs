@@ -4,6 +4,7 @@ using AnalyseTool.Extensions.Catalog;
 using AnalyseTool.Extensions.Loading;
 using AnalyseTool.Extensions.Manifest;
 using AnalyseTool.Extensions.Storage;
+using AnalyseTool.Hosting.Policy;
 using AnalyseTool.Hosting.Commands;
 
 namespace AnalyseTool.Extensions.Sharing;
@@ -75,6 +76,12 @@ public sealed class GitHubSources(GitHubClient github, ExtensionPaths paths, Ext
             for (var index = 0; index < entries.Count; index++)
             {
                 var entry = entries[index];
+                // Not allowed here: nothing of it runs, so nothing to ask GitHub
+                if (!paths.Policy.AllowsRepository(entry.Repository))
+                {
+                    continue;
+                }
+
                 if (checkNow || entry.CheckedAt is not { } last || now - last >= CheckInterval || last > now)
                 {
                     entries[index] = await CheckAsync(entry, now, cancellationToken).ConfigureAwait(false);
@@ -98,7 +105,7 @@ public sealed class GitHubSources(GitHubClient github, ExtensionPaths paths, Ext
     /// <summary>Downloads what a link leads to and tells what it would bring; nothing is installed.</summary>
     public async Task<GitHubPreview> PreviewAsync(string text, CancellationToken cancellationToken)
     {
-        var link = GitHubLink.Parse(text);
+        var link = Allowed(GitHubLink.Parse(text));
         var commit = await github.GetLatestAsync(link, cancellationToken).ConfigureAwait(false);
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         var work = NewWorkFolder();
@@ -121,7 +128,7 @@ public sealed class GitHubSources(GitHubClient github, ExtensionPaths paths, Ext
     /// <param name="cancellationToken">Stops before anything is replaced.</param>
     public async Task<GitHubSource> AddAsync(string text, string commitId, CancellationToken cancellationToken)
     {
-        var link = GitHubLink.Parse(text);
+        var link = Allowed(GitHubLink.Parse(text));
         if (!GitHubClient.IsCommitId(commitId))
         {
             throw new CommandException(ExtensionErrorCodes.Invalid, "Look at the repository first: adding it takes the commit of the preview.");
@@ -155,7 +162,7 @@ public sealed class GitHubSources(GitHubClient github, ExtensionPaths paths, Ext
         {
             var entries = Read();
             var entry = Find(entries, repository) ?? throw NotAdded(repository);
-            var link = LinkOf(entry);
+            var link = Allowed(LinkOf(entry));
             var latest = await github.GetLatestAsync(link, cancellationToken).ConfigureAwait(false);
             if (string.Equals(latest.Id, entry.Commit, StringComparison.OrdinalIgnoreCase) && Directory.Exists(DirectoryOf(link)))
             {
@@ -453,9 +460,27 @@ public sealed class GitHubSources(GitHubClient github, ExtensionPaths paths, Ext
             notes = [exception.Message];
         }
 
+        if (!paths.Policy.AllowsRepository(entry.Repository))
+        {
+            return new GitHubSource(entry.Repository, link.Url, entry.Branch, entry.Path, directory, entry.Commit, entry.Message, entry.CommittedAt, entry.InstalledAt,
+                false, null, entry.CheckedAt, null, folders, [$"Your organization does not allow {NotAllowed(entry.Repository)}: they do not load."]);
+        }
+
         var update = !Directory.Exists(directory) || (entry.Latest is { } latest && !string.Equals(latest, entry.Commit, StringComparison.OrdinalIgnoreCase));
         return new GitHubSource(entry.Repository, link.Url, entry.Branch, entry.Path, directory, entry.Commit, entry.Message, entry.CommittedAt, entry.InstalledAt,
             update, update ? entry.LatestMessage : null, entry.CheckedAt, entry.CheckError, folders, notes);
+    }
+
+    /// <summary>The link, when the rules of the organization allow buttons from it.</summary>
+    private GitHubLink Allowed(GitHubLink link)
+    {
+        OrganizationPolicy.Require(paths.Policy.AllowsRepository(link.Repository), NotAllowed(link.Repository));
+        return link;
+    }
+
+    private string NotAllowed(string repository)
+    {
+        return paths.Policy.GitHubButtonsAllowed ? $"buttons from {repository}" : "buttons from GitHub";
     }
 
     private string DirectoryOf(GitHubLink link)

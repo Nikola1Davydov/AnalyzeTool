@@ -7,6 +7,7 @@ using AnalyseTool.Hosting.Commands;
 using AnalyseTool.Hosting.Mcp;
 using AnalyseTool.Hosting.Mcp.Tools;
 using AnalyseTool.Hosting.Mcp.Transport;
+using AnalyseTool.Hosting.Policy;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -295,6 +296,22 @@ public sealed class McpServerTests
     }
 
     [Test]
+    public async Task ForbiddenByTheOrganization_DoesNotStart_AndCannotBeTurnedOn()
+    {
+        using var host = McpTestServer.BuildHost(McpTestServer.NewConnectionFile(), McpTestServer.FreePort(), enabled: true, "2026",
+            new OrganizationPolicy { AiClientsAllowed = false }, typeof(McpGreetCommand));
+        await host.StartAsync();
+        var endpoint = host.Services.GetRequiredService<IMcpEndpoint>();
+
+        var refused = await Assert.ThrowsAsync<CommandException>(async () => await endpoint.SetEnabledAsync(true, CancellationToken.None));
+
+        await Assert.That(refused!.Code).IsEqualTo(CommandErrorCodes.ManagedByPolicy);
+        // Off is what the rule wants: no refusal
+        await Assert.That((await endpoint.SetEnabledAsync(false, CancellationToken.None)).State).IsEqualTo(McpEndpointState.Off);
+        await host.StopAsync();
+    }
+
+    [Test]
     public async Task Start_ToolWithoutDescription_Fails()
     {
         using var host = McpTestServer.BuildHost(McpTestServer.NewConnectionFile(), McpTestServer.FreePort(), enabled: false, typeof(McpUndescribedCommand), typeof(McpScalarRequestCommand));
@@ -400,7 +417,13 @@ internal sealed class McpTestServer : IAsyncDisposable
 
     public static IHost BuildHost(string connectionFile, int port, bool enabled, string revitVersion, params Type[] commands)
     {
+        return BuildHost(connectionFile, port, enabled, revitVersion, OrganizationPolicy.None, commands);
+    }
+
+    public static IHost BuildHost(string connectionFile, int port, bool enabled, string revitVersion, OrganizationPolicy policy, params Type[] commands)
+    {
         var builder = TestHost.CreateBuilder();
+        builder.Services.AddSingleton(policy);
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["Mcp:Enabled"] = enabled.ToString(),

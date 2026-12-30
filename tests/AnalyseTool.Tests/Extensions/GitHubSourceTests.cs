@@ -1,3 +1,4 @@
+using AnalyseTool.Hosting.Policy;
 using System.IO;
 using System.IO.Compression;
 using System.Net;
@@ -383,6 +384,18 @@ public sealed class GitHubSourceTests
         await Assert.That(commands.Where(command => command.GetCustomAttributes(typeof(McpToolAttribute), true).Length > 0)).IsEmpty();
     }
 
+    [Test]
+    public async Task Organization_AllowsOnlyItsAuthors()
+    {
+        using var shared = new Shared(new OrganizationPolicy { GitHubAuthors = ["other"] });
+
+        var refused = await Assert.ThrowsAsync<CommandException>(async () => await shared.Sources.PreviewAsync(Link, CancellationToken.None));
+        await Assert.That(refused!.Code).IsEqualTo(CommandErrorCodes.ManagedByPolicy);
+
+        using var allowed = new Shared(new OrganizationPolicy { GitHubAuthors = ["Acme"] });
+        await Assert.That((await allowed.AddAsync()).Repository).IsEqualTo("acme/buttons");
+    }
+
     private static Dictionary<string, string> Button(string answer = "42")
     {
         return new Dictionary<string, string>
@@ -394,13 +407,14 @@ public sealed class GitHubSourceTests
 
     private sealed class Shared : IDisposable
     {
-        public Shared()
+        public Shared(OrganizationPolicy? policy = null)
         {
+            Environment = new ExtensionTestEnvironment(policy);
             GitHub.Push("First", Button());
             Sources = new GitHubSources(new GitHubClient(GitHub), Environment.Paths, Environment.Catalog, Environment.Host, Time);
         }
 
-        public ExtensionTestEnvironment Environment { get; } = new();
+        public ExtensionTestEnvironment Environment { get; }
 
         public FakeGitHub GitHub { get; } = new();
 

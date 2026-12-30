@@ -13,6 +13,7 @@ import {
 } from "../../api/modelTests";
 import { appQueryKey, useAppQuery } from "../../revit/hooks";
 import { appCommands } from "../../api/app";
+import { usePolicy } from "../../revit/policy";
 import { messageOf, SHEET_FORM, useActions } from "./Actions";
 import { EditContext } from "./edit";
 import { RunProgress, useRunProgress } from "../modelTests/RunProgress";
@@ -65,6 +66,7 @@ function useLatestRun() {
  */
 export function TestsScreen({ onOpen, onGuide }: { onOpen: (id: string) => void; onGuide: () => void }) {
   const actions = useActions();
+  const policy = usePolicy();
   const edit = useContext(EditContext);
   const tests = useTestFolders();
   const latest = useLatestRun();
@@ -108,13 +110,15 @@ export function TestsScreen({ onOpen, onGuide }: { onOpen: (id: string) => void;
             />
           );
         })}
-        <Tile
-          label="New folder"
-          className="add"
-          title="A new folder of tests — a project — with its first suite and its own version history"
-          icon={<span className="tile-icon add">+</span>}
-          onClick={() => actions.openSheet("New folder of tests", <NewTestsForm onCreated={onOpen} />, "Create")}
-        />
+        {policy.ownButtons && (
+          <Tile
+            label="New folder"
+            className="add"
+            title="A new folder of tests — a project — with its first suite and its own version history"
+            icon={<span className="tile-icon add">+</span>}
+            onClick={() => actions.openSheet("New folder of tests", <NewTestsForm onCreated={onOpen} />, "Create")}
+          />
+        )}
       </div>
       <p className="muted small center">
         A folder is a project: its suites are C# files that check the open model. Open one to run its tests, see what fails, repair it or accept it.
@@ -129,6 +133,7 @@ export function TestsScreen({ onOpen, onGuide }: { onOpen: (id: string) => void;
  */
 export function TestFolderScreen({ folder, onOpen }: { folder: string; onOpen: (suite: string) => void }) {
   const actions = useActions();
+  const policy = usePolicy();
   const edit = useContext(EditContext);
   const queryClient = useQueryClient();
   const tests = useTestFolders();
@@ -191,13 +196,15 @@ export function TestFolderScreen({ folder, onOpen }: { folder: string; onOpen: (
             />
           );
         })}
-        <Tile
-          label="New suite"
-          className="add"
-          title="One more suite in this folder: a C# file of example tests"
-          icon={<span className="tile-icon add">+</span>}
-          onClick={() => actions.openSheet(`New suite in ${found.name}`, <NewTestsForm extension={folder} />, "Create")}
-        />
+        {!found.suites.some((suite) => suite.readOnly) && policy.ownButtons && (
+          <Tile
+            label="New suite"
+            className="add"
+            title="One more suite in this folder: a C# file of example tests"
+            icon={<span className="tile-icon add">+</span>}
+            onClick={() => actions.openSheet(`New suite in ${found.name}`, <NewTestsForm extension={folder} />, "Create")}
+          />
+        )}
       </div>
     </>
   );

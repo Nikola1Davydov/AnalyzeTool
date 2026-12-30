@@ -647,7 +647,8 @@ A tab is shared by pushing its folders to a public GitHub repository:
 - An update that does not compile keeps the last good build running. A button whose id the colleague has already is skipped.
 - Never push a password or a key: the repository is public. Private repositories do not work yet.
 - **For an agent**: the commands behind this are not over MCP — adding someone's code is the user's decision. An extension of
-  zone `GitHub` is read-only (`extension_managed`): offer a copy in a tab of the user instead.
+  zone `GitHub` or `Company` is read-only (`extension_managed`): offer a copy in a tab of the user instead. `managed_by_policy`
+  means the organization forbids it: say so, do not look for a way around.
 
 ### 7.1 Publish (optional)
 

@@ -1,8 +1,9 @@
 import { CommandError, registerMocks } from "revit-bridge";
 import type { AppInfo, McpInfo, UpdateInfo } from "./api/app";
+import type { PolicyInfo } from "./api/wire.g";
 import type { ButtonStatistic, ButtonStatisticsResult } from "./api/statistics";
 import type { ModelTestCase, ModelTestList, ModelTestResult, ModelTestRun, RunModelTestsRequest } from "./api/modelTests";
-import type { ButtonRunResult, PaneFolder, PaneOverview } from "./api/pane";
+import type { ButtonRunResult, PaneButton, PaneFolder, PaneOverview } from "./api/pane";
 import type {
   CompileDiagnostic,
   ExtensionFileDiff,
@@ -33,7 +34,7 @@ const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOSt
 
 // ---- Dock pane: the folders of buttons and the profile of the pane
 const g = (code: number) => String.fromCodePoint(code);
-const paneButton = (folder: string, name: string, glyph: string | null, command: string | null, tooltip: string | null = null, group: string | null = null) => ({
+const paneButton = (folder: string, name: string, glyph: string | null, command: string | null, tooltip: string | null = null, group: string | null = null): PaneButton => ({
   key: `${folder}/${name}`,
   name,
   tooltip,
@@ -41,10 +42,22 @@ const paneButton = (folder: string, name: string, glyph: string | null, command:
   image: null,
   command,
   group,
+  tab: null,
+  panel: null,
+  offRibbon: false,
+  input: null,
+  dockable: false,
+  hasPage: false,
+  problems: null,
+  lastFailure: null,
+  lastFailureAt: null,
+  directory: null,
 });
+/** What a folder does not have unless it says so. */
+const plainFolder = { tab: null, panel: null, panels: null, dllBuilds: null, parts: null, tabFromPackage: false, userTab: null, repository: null, company: false };
 const paneFolders: PaneFolder[] = [
   {
-    id: "analysetool",
+    ...plainFolder, id: "analysetool",
     name: "AnalyseTool",
     builtIn: true,
     enabled: true,
@@ -60,7 +73,7 @@ const paneFolders: PaneFolder[] = [
     ],
   },
   {
-    id: "count-walls",
+    ...plainFolder, id: "count-walls",
     name: "Count walls",
     builtIn: false,
     enabled: true,
@@ -79,7 +92,7 @@ const paneFolders: PaneFolder[] = [
     ],
   },
   {
-    id: "room-sheets",
+    ...plainFolder, id: "room-sheets",
     name: "Room sheets",
     builtIn: false,
     enabled: true,
@@ -114,14 +127,14 @@ const paneFolders: PaneFolder[] = [
       },
     ],
   },
-  { id: "Acme.Sample", name: "Acme sample", builtIn: false, enabled: false, canAddButtons: false, description: null, directory: "C:/Users/you/AppData/Local/AnalyseTool/extensions-dist/Acme.Sample", tab: "Acme", panel: "Samples", panels: ["Samples"], dllBuilds: ["2025", "2026", "2027"], problems: [], buttons: [paneButton("Acme.Sample", "Hello", null, "Acme.Sample.Hello"), paneButton("Acme.Sample", "Doors", null, "Acme.Sample.Doors")] },
+  { ...plainFolder, id: "Acme.Sample", name: "Acme sample", builtIn: false, enabled: false, canAddButtons: false, description: null, directory: "C:/Users/you/AppData/Local/AnalyseTool/extensions-dist/Acme.Sample", tab: "Acme", panel: "Samples", panels: ["Samples"], dllBuilds: ["2025", "2026", "2027"], problems: [], buttons: [paneButton("Acme.Sample", "Hello", null, "Acme.Sample.Hello"), paneButton("Acme.Sample", "Doors", null, "Acme.Sample.Doors")] },
 ];
 
 // Two tabs of the user: their buttons are folders of their own (<tab>.<button>)
 paneFolders.splice(1, 0,
-  { id: "sheets.tab", name: "Sheets", builtIn: false, enabled: true, canAddButtons: true, description: null, directory: "C:/Users/you/AppData/Local/AnalyseTool/extensions/Sheets.tab", tab: "Sheets", panel: "Numbering", panels: ["Numbering"], problems: [],
+  { ...plainFolder, id: "sheets.tab", name: "Sheets", builtIn: false, enabled: true, canAddButtons: true, description: null, directory: "C:/Users/you/AppData/Local/AnalyseTool/extensions/Sheets.tab", tab: "Sheets", panel: "Numbering", panels: ["Numbering"], problems: [],
     buttons: [{ ...paneButton("sheets.renumber", "Renumber", g(0xe8ef), "sheets.renumber.Renumber"), panel: "Numbering", directory: "C:/Users/you/AppData/Local/AnalyseTool/extensions/Sheets.tab/Numbering.panel/Renumber.pushbutton" }] },
-  { id: "rooms.tab", name: "Rooms", builtIn: false, enabled: true, canAddButtons: true, description: null, directory: "C:/Users/you/AppData/Local/AnalyseTool/extensions/Rooms.tab", tab: "Rooms", panel: "Rooms", panels: ["Rooms"], problems: [], buttons: [] },
+  { ...plainFolder, id: "rooms.tab", name: "Rooms", builtIn: false, enabled: true, canAddButtons: true, description: null, directory: "C:/Users/you/AppData/Local/AnalyseTool/extensions/Rooms.tab", tab: "Rooms", panel: "Rooms", panels: ["Rooms"], problems: [], buttons: [] },
 );
 
 // Buttons a colleague shares on GitHub: they only run here
@@ -129,12 +142,17 @@ const githubFolder = (repository: string, tab: string, buttons: string[]): PaneF
   const id = tab.toLowerCase();
   const source = repository.replace("/", ".");
   return {
-    id: `${source}:${id}.tab`, name: tab, builtIn: false, enabled: true, canAddButtons: false, description: null, repository,
+    ...plainFolder, id: `${source}:${id}.tab`, name: tab, builtIn: false, enabled: true, canAddButtons: false, description: null, repository,
     directory: `C:/Users/you/AppData/Local/AnalyseTool/extensions-github/${source}/${tab}.tab`, tab, panel: "Tools", panels: ["Tools"], problems: [],
     buttons: buttons.map((name) => ({ ...paneButton(`${id}.${name.toLowerCase().replace(/\W+/g, "-")}`, name, g(0xe74c), `${id}.${name}`), panel: "Tools" })),
   };
 };
 paneFolders.push(githubFolder("acme/bim-buttons", "Sheets", ["Export PDF", "Revision table"]));
+// Buttons of the organization, from a folder its IT names
+if (location.href.includes("managed")) {
+  paneFolders.push({ ...plainFolder, id: "company:office.tab", name: "Office", builtIn: false, enabled: true, canAddButtons: false, description: null, company: true, directory: "//server/bim/analysetool/Office.tab", tab: "Office", panel: "Standards", panels: ["Standards"], problems: [],
+    buttons: [{ ...paneButton("office.titles", "Title blocks", g(0xe8a5), "office.titles.Check"), panel: "Standards" }] });
+}
 let githubSources: GitHubSource[] = [
   {
     repository: "acme/bim-buttons", url: "https://github.com/acme/bim-buttons", branch: null, path: null,
@@ -151,7 +169,7 @@ let githubSources: GitHubSource[] = [
   const off = { ...old[0], id: "old-export", name: "Old export", enabled: false, directory: "C:/Users/you/AppData/Local/AnalyseTool/extensions/old-export", buttons: [paneButton("old-export", "Export IFC", g(0xe898), "old-export.Export")] };
   const parts = [...old, off];
   paneFolders.push({
-    id: "older",
+    ...plainFolder, id: "older",
     name: "Older buttons",
     builtIn: false,
     enabled: true,
@@ -237,9 +255,15 @@ const update: UpdateInfo = {
   available: true,
   checkedAt: new Date().toISOString(),
 };
+// `?managed` in the address: how the pages look when the organization locked everything
+const managed = typeof location !== "undefined" && location.href.includes("managed");
+const policy: PolicyInfo = {
+  aiClients: !managed, executeCode: !managed, ownButtons: !managed, gitHubButtons: true, gitHubAuthors: managed ? ["acme", "acme-lab/buttons"] : [], updateCheck: !managed,
+};
 const mcp: McpInfo = {
-  enabled: true,
-  state: "listening",
+  scripting: false,
+  enabled: !managed,
+  state: managed ? "off" : "listening",
   url: mcpUrl,
   claudeCode: `claude mcp add --transport http analysetool ${mcpUrl} --header "Authorization: Bearer ${token}"`,
   connectionFile: String.raw`C:\Users\you\AppData\Local\AnalyseTool\mcp.json`,
@@ -657,6 +681,7 @@ const wallElements: DataElement[] = Array.from({ length: 40 }, (_, index) => {
 const testSuites: ModelTestList = {
   suites: [
     {
+      readOnly: false,
       id: "bep-project-x.BepProjectX",
       name: "BEP Project X",
       extensionId: "bep-project-x",
@@ -672,6 +697,7 @@ const testSuites: ModelTestList = {
       ],
     },
     {
+      readOnly: false,
       id: "sikla-test.SiklaTest",
       name: "Sikla Test",
       extensionId: "sikla-test",
@@ -690,7 +716,7 @@ let testTrend: ModelTestRun["trend"] = [9, 8, 8, 6, 5, 4, 4, 3].map((newCases, i
 let lastTestRun: ModelTestRun | null = null;
 
 function testCase(key: string, status: ModelTestCase["status"], message: string, elementId: number | null, label: string | null, extra: Partial<ModelTestCase> = {}): ModelTestCase {
-  return { key, status, message, elementId, label, related: [], inBaseline: status === "failed" && testAccepted.has(key), point: null, box: null, ...extra };
+  return { key, status, message, elementId, label, related: [], inBaseline: status === "failed" && testAccepted.has(key), point: null, box: null, value: null, valueState: null, ...extra };
 }
 
 function testResult(testId: string, cases: ModelTestCase[], checked: number): ModelTestResult {
@@ -815,6 +841,7 @@ registerMocks({
     changelog,
     profileFolder: String.raw`C:\Users\you\AppData\Local\AnalyseTool`,
     mcp: { ...mcp },
+    policy,
   }),
   SetMcpEnabled: async (payload) => {
     await delay(300);
@@ -844,17 +871,17 @@ registerMocks({
     const key = (payload as { key: string }).key;
     await delay(600);
     if (key === "room-sheets/Room sheets") return { ok: true, text: null, error: null, elapsedMilliseconds: 0, openedPage: false, pageUrl: `${location.origin}/mock-ext.html` };
-    if (key === "room-sheets/Renumber") return { ok: true, text: `Renumbered 12 sheets from ${JSON.stringify((payload as { input?: unknown }).input)}`, error: null, elapsedMilliseconds: 240, openedPage: false };
-    if (key.startsWith("count-walls")) return { ok: true, text: "Level 1: 42 walls\nLevel 2: 38 walls", error: null, elapsedMilliseconds: 182, openedPage: false };
-    if (key === "room-sheets/Purge empty") return { ok: false, text: null, error: "Open a document first.", elapsedMilliseconds: 12, openedPage: false };
-    return { ok: true, text: null, error: null, elapsedMilliseconds: 0, openedPage: !key.startsWith("room-sheets/Renumber") };
+    if (key === "room-sheets/Renumber") return { ok: true, text: `Renumbered 12 sheets from ${JSON.stringify((payload as { input?: unknown }).input)}`, error: null, elapsedMilliseconds: 240, openedPage: false, pageUrl: null };
+    if (key.startsWith("count-walls")) return { ok: true, text: "Level 1: 42 walls\nLevel 2: 38 walls", error: null, elapsedMilliseconds: 182, openedPage: false, pageUrl: null };
+    if (key === "room-sheets/Purge empty") return { ok: false, text: null, error: "Open a document first.", elapsedMilliseconds: 12, openedPage: false, pageUrl: null };
+    return { ok: true, text: null, error: null, elapsedMilliseconds: 0, openedPage: !key.startsWith("room-sheets/Renumber"), pageUrl: null };
   },
   CreateExtensionFolder: async (payload) => {
     await delay(300);
     const { name } = payload as { name: string };
     const id = name.trim().toLowerCase().replace(/[^a-z0-9._-]+/g, "-");
     if (paneFolders.some((folder) => folder.id === id)) fail(`An extension with the id '${id}' exists already.`, "exists");
-    paneFolders.push({ id, name: name.trim(), builtIn: false, enabled: true, canAddButtons: true, description: null, directory: `C:/Users/you/AppData/Local/AnalyseTool/extensions/${id}`, tab: name.trim(), panel: name.trim(), panels: [name.trim()], problems: [], buttons: [] });
+    paneFolders.push({ ...plainFolder, id, name: name.trim(), builtIn: false, enabled: true, canAddButtons: true, description: null, directory: `C:/Users/you/AppData/Local/AnalyseTool/extensions/${id}`, tab: name.trim(), panel: name.trim(), panels: [name.trim()], problems: [], buttons: [] });
     return { id, name: name.trim() };
   },
   AddExtensionButton: async (payload) => {

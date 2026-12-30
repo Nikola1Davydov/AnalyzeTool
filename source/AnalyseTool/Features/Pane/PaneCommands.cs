@@ -72,6 +72,9 @@ public sealed record PaneFolder(string Id, string Name, bool BuiltIn, bool Enabl
 
     /// <summary>The repository on GitHub (<c>owner/repo</c>) its buttons come from: they only run here.</summary>
     public string? Repository { get; init; }
+
+    /// <summary>Whether the organization gives it (a folder of the policy): its buttons only run here.</summary>
+    public bool Company { get; init; }
 }
 
 /// <summary>Everything the pane shows.</summary>
@@ -165,7 +168,7 @@ public sealed class GetPaneButtons(ButtonCatalog catalog, ExtensionPaths paths, 
 
         var panels = tab.Panels.Select(panel => panel.Name).ToList();
         return new PaneFolder(tab.Id, tab.Name, false, store?.IsEnabled(tab.Id) ?? true, [], buttons, tab.Zone == ExtensionZone.Dev, null, tab.Directory, tab.Name,
-            panels.FirstOrDefault() ?? tab.Name, panels) { Repository = paths.RepositoryOf(tab.Directory) };
+            panels.FirstOrDefault() ?? tab.Name, panels) { Repository = paths.RepositoryOf(tab.Directory), Company = tab.Zone == ExtensionZone.Company };
     }
 
     /// <summary>A folder with its buttons; a compiler error goes to the button whose file it is in, the rest stays the folder's.</summary>
@@ -210,7 +213,8 @@ public sealed class GetPaneButtons(ButtonCatalog catalog, ExtensionPaths paths, 
             && !string.Equals(ButtonCatalog.Place(source, new ExtensionButton()).Tab, ButtonCatalog.FolderName(source), StringComparison.Ordinal),
             DllBuilds: source.Extension.Kind == ExtensionKind.Dll ? source.Extension.BinaryYears : null)
         {
-            Repository = source.BuiltIn ? null : paths.RepositoryOf(source.Extension.Directory)
+            Repository = source.BuiltIn ? null : paths.RepositoryOf(source.Extension.Directory),
+            Company = source.Extension.Zone == ExtensionZone.Company
         };
     }
 

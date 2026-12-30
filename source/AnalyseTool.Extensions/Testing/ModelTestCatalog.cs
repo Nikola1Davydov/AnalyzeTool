@@ -28,7 +28,8 @@ public sealed class ModelTestCatalog(ExtensionPaths paths)
     /// <returns>How many suites it has.</returns>
     internal int Load(Assembly assembly, ExtensionDescriptor descriptor, ICollection<string> problems)
     {
-        var suites = Discover(assembly, descriptor.Id, descriptor.Directory, BaselineDirectory(descriptor), problems, descriptor.Manifest.Name);
+        var suites = Discover(assembly, descriptor.Id, descriptor.Directory, BaselineDirectory(descriptor), problems, descriptor.Manifest.Name,
+            descriptor.Zone.IsReadOnly());
         // Model tests live in a folder that says so: «<Name>.tests». Anywhere else they are a problem, not tests
         if (suites.Count > 0 && !IsTestsFolder(descriptor.Directory))
         {
@@ -93,7 +94,7 @@ public sealed class ModelTestCatalog(ExtensionPaths paths)
 
     /// <summary>Creates every suite class of an assembly and lets it declare its tests.</summary>
     internal static List<SuiteDefinition> Discover(Assembly assembly, string extensionId, string extensionDirectory, string baselineDirectory, ICollection<string> problems,
-        string? extensionName = null)
+        string? extensionName = null, bool readOnly = false)
     {
         Type[] types;
         try
@@ -125,7 +126,8 @@ public sealed class ModelTestCatalog(ExtensionPaths paths)
                 ClassName = type.Name,
                 Directory = extensionDirectory,
                 ExtensionName = extensionName,
-                BaselineDirectory = baselineDirectory
+                BaselineDirectory = baselineDirectory,
+                ReadOnly = readOnly
             };
             var builder = new SuiteBuilder(suite, extensionDirectory);
             try
@@ -153,7 +155,7 @@ public sealed class ModelTestCatalog(ExtensionPaths paths)
     internal static ModelTestSuiteInfo Describe(SuiteDefinition suite, RevitNames? names = null)
     {
         return new ModelTestSuiteInfo(suite.Id, suite.DisplayName, suite.ExtensionId, suite.ExtensionName ?? suite.ExtensionId, suite.Directory,
-            suite.Tests.Select(test => Describe(test, names)).ToList());
+            suite.Tests.Select(test => Describe(test, names)).ToList(), suite.ReadOnly);
     }
 
     internal static ModelTestInfo Describe(TestDefinition test, RevitNames? names = null)

@@ -7,6 +7,7 @@ using AnalyseTool.Extensions.Storage;
 using AnalyseTool.Extensions.Testing;
 using AnalyseTool.Extensions.Usage;
 using AnalyseTool.Extensions.Versions;
+using AnalyseTool.Hosting.Policy;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -32,7 +33,7 @@ public static class ExtensionsRegistration
         /// <returns>The <typeparamref name="TBuilder" /> for chaining.</returns>
         public TBuilder AddExtensions(string revitVersion, ExtensionPaths? paths = null)
         {
-            builder.Services.TryAddSingleton(paths ?? ExtensionPaths.ForCurrentUser());
+            builder.Services.TryAddSingleton(services => paths ?? ExtensionPaths.ForCurrentUser(services.GetService<OrganizationPolicy>()));
             builder.Services.TryAddSingleton(services => new ExtensionCatalog(services.GetRequiredService<ExtensionPaths>(), revitVersion));
             builder.Services.TryAddSingleton<ExtensionStateStore>();
             builder.Services.TryAddSingleton<IExtensionHistory, LibGit2ExtensionHistory>();

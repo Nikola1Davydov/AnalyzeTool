@@ -5,7 +5,7 @@ import {
   type ExtensionSummary,
   type ExtensionVersions,
   extensionCommands,
-  kindLabels,
+  kindLabels, isReadOnly,
 } from "../../api/extensions";
 import { plural } from "../../components/format";
 import { useAppQuery } from "../../revit/hooks";
@@ -27,6 +27,13 @@ export function KindBadge({ extension }: { extension: ExtensionSummary }) {
         <Tooltip content="Shared on GitHub: it runs here, its author changes it" relationship="description">
           <Badge appearance="outline" color="subtle" size="small">
             GitHub
+          </Badge>
+        </Tooltip>
+      )}
+      {extension.zone === "Company" && (
+        <Tooltip content="In a folder of your organization: it runs here, your organization changes it" relationship="description">
+          <Badge appearance="outline" color="subtle" size="small">
+            organization
           </Badge>
         </Tooltip>
       )}
@@ -52,7 +59,7 @@ export function VersionBadge({ extension }: { extension: ExtensionSummary }) {
     );
   }
   const info = versions.data?.info;
-  if (!info?.available || extension.zone === "GitHub") return null;
+  if (!info?.available || isReadOnly(extension)) return null;
   if (info.changes.length) {
     return (
       <Tooltip content={info.changes.map((change) => `${change.state}: ${change.file}`).join("\n")} relationship="description">

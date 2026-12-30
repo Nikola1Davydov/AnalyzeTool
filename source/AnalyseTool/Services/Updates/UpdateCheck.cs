@@ -22,7 +22,7 @@ public sealed record UpdateInfo(string Current, string? Latest, string? Url, boo
 ///     is kept in <c>update-check.json</c> of the profile. The request carries nothing but the program name; without a
 ///     network nothing happens and nothing is shown.
 /// </summary>
-public sealed class UpdateCheck(string profileRoot, HttpMessageHandler handler, TimeProvider time, ILogger<UpdateCheck>? logger = null)
+public sealed class UpdateCheck(string profileRoot, HttpMessageHandler handler, TimeProvider time, ILogger<UpdateCheck>? logger = null, bool allowed = true)
 {
     /// <summary>The latest release; GitHub leaves pre-releases out.</summary>
     public const string LatestReleaseUrl = "https://api.github.com/repos/Nikola1Davydov/AnalyzeTool/releases/latest";
@@ -42,6 +42,12 @@ public sealed class UpdateCheck(string profileRoot, HttpMessageHandler handler, 
     /// </summary>
     public async Task<UpdateInfo> GetAsync(string current, CancellationToken cancellationToken)
     {
+        // The organization brings new versions itself: no request, and no dot for something the user cannot do
+        if (!allowed)
+        {
+            return new UpdateInfo(current, null, null, false, null);
+        }
+
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {

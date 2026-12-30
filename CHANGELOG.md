@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+- 🏢 **Rules for an organization**: IT sets them once by group policy or Intune, with the template `Policies\AnalyseTool.admx` next to the add-in — whether AI clients may connect and run any C#, whether users may have buttons of their own, whether and from whom buttons come from GitHub, and whether AnalyseTool looks for new versions. A locked setting says «Managed by your organization». Without rules everything stays as it was.
+- 📁 **Buttons of the organization**: folders IT names, usually on a network share, whose buttons every user gets. They only run; AnalyseTool never writes there.
+
 ## [2.2.0] / 2026-12-30
 
 - 🤝 **Buttons from GitHub**: profile › Packages and GitHub › **Add from GitHub…** takes the link to a public repository of tabs (or a branch or a folder of it), shows which buttons come and, once you trust the author, installs them — no git, no account. They only run here, their author changes them; when the repository has something newer, a dot on your initials and an **Update** button say so. The preview names what would not run: a DLL without a build for this Revit, a page that is not in the repository.

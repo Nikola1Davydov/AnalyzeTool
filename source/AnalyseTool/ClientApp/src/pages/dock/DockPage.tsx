@@ -8,6 +8,7 @@ import { useUpdate } from "./update";
 import { extensionCommands } from "../../api/extensions";
 import { useRoute } from "../../router";
 import { type PaneButton, type PaneFolder, type PaneOverview, paneCommands } from "../../api/pane";
+import { usePolicy } from "../../revit/policy";
 import { ActionsProvider, messageOf, ProblemList, useActions } from "./Actions";
 import { EditButtonForm, EditFolderForm, NewButtonForm, NewFolderForm, PanelForm } from "./Forms";
 import { AboutScreen } from "./AboutScreen";
@@ -400,6 +401,7 @@ function Header(props: {
   const { screen, folder } = props;
   const actions = useActions();
   const update = useUpdate();
+  const policy = usePolicy();
   const sharedUpdates = useGitHubSources().data?.some((source) => source.updateAvailable) ?? false;
   const toastError = (message: string) => actions.toast(message, "error");
 
@@ -431,10 +433,10 @@ function Header(props: {
     ...(folder && screen.kind === "folder"
       ? [
           ...(folder.parts ? [] : [{ label: "Statistics of this folder", onClick: () => props.onGo({ kind: "stats", folder: folder.id }) }]),
-          ...(folder.directory ? [{ label: "Open the folder", hint: folder.repository ? undefined : "Edit its buttons with an AI tool", onClick: () => openFolder(folder.directory!, toastError) }] : []),
+          ...(folder.directory ? [{ label: "Open the folder", hint: folder.repository || folder.company ? undefined : "Edit its buttons with an AI tool", onClick: () => openFolder(folder.directory!, toastError) }] : []),
           ...(folder.canAddButtons ? [{ label: "Name and description…", onClick: () => actions.openSheet(`Folder ${folder.name}`, <EditFolderForm folder={folder} />, "Save") }] : []),
           // A tab has no versions of its own: each of its buttons has (✎ on the button)
-          ...(folder.builtIn || folder.parts || folder.repository || folder.id.toLowerCase().endsWith(".tab")
+          ...(folder.builtIn || folder.parts || folder.repository || folder.company || folder.id.toLowerCase().endsWith(".tab")
             ? []
             : [{ label: "Versions and files", onClick: () => openWindow(`/extensions/${encodeURIComponent(folder.id)}`, toastError) }]),
           // Any folder but AnalyseTool's own can be turned off and on, a DLL one or a package too
@@ -450,7 +452,7 @@ function Header(props: {
                       .catch((error: unknown) => toastError(messageOf(error))),
                 },
                 // The buttons of a repository come and go together: «Packages and GitHub» removes them
-                ...(folder.repository ? [{ label: "Update or remove…", hint: `From GitHub: ${folder.repository}`, onClick: () => props.onGo({ kind: "packages" }) }] : [{
+                ...(folder.repository ? [{ label: "Update or remove…", hint: `From GitHub: ${folder.repository}`, onClick: () => props.onGo({ kind: "packages" }) }] : folder.company ? [] : [{
                   label: "Remove the folder…",
                   hint: "It moves to the AnalyseTool trash with its versions",
                   onClick: () => {
@@ -468,7 +470,7 @@ function Header(props: {
               ]
             : []),
         ]
-      : [
+      : !policy.ownButtons ? [] : [
           { label: "New folder…", onClick: () => actions.openSheet("New folder", <NewFolderForm onCreated={(id) => props.onGo({ kind: "folder", folder: id })} />, "Create") },
         ]),
   ];
@@ -577,6 +579,7 @@ function HomeScreen({ overview, onOpen, onGuide }: { overview: PaneOverview; onO
   const actions = useActions();
   const edit = useContext(EditContext);
   const { profile, update } = useProfile();
+  const policy = usePolicy();
   const sorted = ordered(overview.folders, (folder) => folder.id, profile.order.home);
   const queryClient = useQueryClient();
 
@@ -618,9 +621,9 @@ function HomeScreen({ overview, onOpen, onGuide }: { overview: PaneOverview; onO
                     : { symbol: "−", title: "Take its tab off the Revit ribbon (it stays here)", onClick: () => toggleIn(update, "hiddenFolders", folder.id) }
               }
               onChange={folder.canAddButtons ? { title: "Name and description", onClick: () => actions.openSheet(`Folder ${folder.name}`, <EditFolderForm folder={folder} />, "Save") } : null}
-              onOpenFolder={folder.directory && !folder.repository ? { title: "Open the folder (edit with an AI tool)", onClick: () => openFolder(folder.directory!, (message) => actions.toast(message, "error")) } : null}
+              onOpenFolder={folder.directory && !folder.repository && !folder.company ? { title: "Open the folder (edit with an AI tool)", onClick: () => openFolder(folder.directory!, (message) => actions.toast(message, "error")) } : null}
               label={folder.name}
-              title={`${folder.name} — ${folder.parts ? "folders of plugin.json, each on its own tab" : `the tab «${folder.tab ?? folder.name}»`}\n${folder.buttons.length} button(s)${folder.repository ? `\nFrom GitHub: ${folder.repository}` : ""}${folder.enabled ? "" : "\nTurned off"}${hidden ? "\nNot on the Revit ribbon" : ""}`}
+              title={`${folder.name} — ${folder.parts ? "folders of plugin.json, each on its own tab" : `the tab «${folder.tab ?? folder.name}»`}\n${folder.buttons.length} button(s)${folder.repository ? `\nFrom GitHub: ${folder.repository}` : folder.company ? "\nFrom your organization" : ""}${folder.enabled ? "" : "\nTurned off"}${hidden ? "\nNot on the Revit ribbon" : ""}`}
               icon={<FolderIcon buttons={folder.buttons} />}
               // A tab of the user can be dragged to the trash (not AnalyseTool's, not a DLL project, not «Older buttons»)
               onDragStart={
@@ -647,7 +650,7 @@ function HomeScreen({ overview, onOpen, onGuide }: { overview: PaneOverview; onO
             />
           );
         })}
-        {!edit.editing && (
+        {!edit.editing && policy.ownButtons && (
           <Tile
             label="New folder"
             className="add"
@@ -690,13 +693,14 @@ function FolderScreen({ folder, folders }: { folder: PaneFolder; folders: PaneFo
  */
 function AnalyseToolScreen({ folder, folders }: { folder: PaneFolder; folders: PaneFolder[] }) {
   const actions = useActions();
+  const policy = usePolicy();
   const toastError = (message: string) => actions.toast(message, "error");
   return (
     <>
       <FolderSections folder={folder} folders={folders} />
       {folder.userTab ? (
         <FolderSections folder={folder.userTab} folders={folders} embedded />
-      ) : (
+      ) : !policy.ownButtons ? null : (
         <section className="pane-section">
           <header className="pane-section-header">
             <span>Your buttons</span>
@@ -855,6 +859,8 @@ function FolderSections({ folder, folders, embedded }: { folder: PaneFolder; fol
       {!embedded && <h1 className="large-title">{folder.name}</h1>}
       {folder.repository ? (
         <RepositoryNote folder={folder} />
+      ) : folder.company ? (
+        <p className="muted small">From your organization: the buttons run here, your organization changes them.</p>
       ) : folder.dllBuilds ? (
         <p className="muted small dll-note">
           <span className="dll-chip">DLL</span> A project its author builds and edits — buttons run here, changes are made in the project.
@@ -1043,7 +1049,7 @@ function ButtonTile(props: {
           : null
       }
       onOpenFolder={
-        !folder.repository && (button.directory ?? folder.directory)
+        !folder.repository && !folder.company && (button.directory ?? folder.directory)
           ? { title: "Open the folder of this button (edit it with an AI tool)", onClick: () => openFolder((button.directory ?? folder.directory)!, toastError) }
           : null
       }

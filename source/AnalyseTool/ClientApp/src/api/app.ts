@@ -1,6 +1,19 @@
-import { bridge } from "revit-bridge";
-
 // The add-in's own commands: versions, MCP, and the window/Explorer helpers the pages need.
+// The types come from the C# records: wire.g.ts is generated, see its first lines.
+
+import { bridge } from "revit-bridge";
+import type { BrowseFileRequest, BrowseFolderRequest, BrowseResult, CommandName, McpInfo } from "./wire.g";
+
+export type {
+  AppInfo,
+  BrowseFileRequest,
+  BrowseFolderRequest,
+  BrowseResult,
+  McpInfo,
+  RevitTheme,
+  SetMcpEnabledRequest,
+  UpdateInfo,
+} from "./wire.g";
 
 export const appCommands = {
   GetAppInfo: "GetAppInfo",
@@ -13,69 +26,9 @@ export const appCommands = {
   OpenWindow: "OpenWindow",
   OpenUrl: "OpenUrl",
   GetRevitTheme: "GetRevitTheme",
-} as const;
+} as const satisfies Record<string, CommandName>;
 
-/** Whether a newer AnalyseTool is released (GitHub, asked at most once a day). */
-export interface UpdateInfo {
-  current: string;
-  latest: string | null;
-  url: string | null;
-  available: boolean;
-  checkedAt: string | null;
-}
-
-export type McpState = "off" | "listening" | "portBusy";
-
-export interface McpInfo {
-  enabled: boolean;
-  state: McpState;
-  url: string;
-  /** The `claude mcp add …` command line; null when there is nothing to connect to. */
-  claudeCode: string | null;
-  connectionFile: string;
-  /** The server name for a client configuration. */
-  name?: string | null;
-  /** The bearer token while it listens. */
-  token?: string | null;
-  /** The folder of the Claude Code plugin next to the add-in. */
-  claudePlugin?: string | null;
-  /** Whether AI clients may run any C# (ExecuteCode). */
-  scripting?: boolean;
-}
-
-export interface RevitTheme {
-  theme: "light" | "dark";
-}
-
-export interface AppInfo {
-  version: string;
-  revitVersion: string;
-  /** CHANGELOG.md. */
-  changelog: string;
-  profileFolder: string;
-  mcp: McpInfo;
-}
-
-export interface SetMcpEnabledRequest {
-  enabled: boolean;
-}
-
-export interface BrowseFolderRequest {
-  title?: string;
-  initial?: string;
-}
-
-export interface BrowseFileRequest {
-  title?: string;
-  /** e.g. "Shared parameters|*.txt". */
-  filter?: string;
-  save?: boolean;
-  initial?: string;
-}
-
-export interface BrowseResult {
-  path: string | null;
-}
+export type McpState = McpInfo["state"];
 
 /** Opens a folder in Explorer, or a file with its program. */
 export function openPath(path: string) {

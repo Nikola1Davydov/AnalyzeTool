@@ -1,3 +1,4 @@
+using AnalyseTool.Hosting.Policy;
 using System.IO;
 using AnalyseTool.Extensions;
 using AnalyseTool.Extensions.Building;
@@ -23,10 +24,10 @@ internal sealed class ExtensionTestEnvironment : IDisposable
         RevitStubs.Install();
     }
 
-    public ExtensionTestEnvironment()
+    public ExtensionTestEnvironment(OrganizationPolicy? policy = null)
     {
         Root = Path.Combine(Path.GetTempPath(), "AnalyseTool.Tests", Guid.NewGuid().ToString("N"));
-        Paths = new ExtensionPaths(Root);
+        Paths = new ExtensionPaths(Root, policy);
         Directory.CreateDirectory(Paths.DevRoot);
         Catalog = new ExtensionCatalog(Paths, RevitVersion);
         Store = new ExtensionStateStore(Paths);

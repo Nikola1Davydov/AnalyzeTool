@@ -571,15 +571,20 @@ public sealed partial class ExtensionManager(ExtensionHost host, ExtensionCatalo
         return descriptor;
     }
 
-    /// <summary>An extension whose files may change here: buttons from GitHub only run, their author changes them.</summary>
+    /// <summary>An extension whose files may change here: buttons from GitHub and of the organization only run, their author changes them.</summary>
     private ExtensionState Changeable(string id)
     {
         var state = Get(id);
-        return state.Descriptor.Zone == ExtensionZone.GitHub ? throw Shared(id, state.Descriptor.Directory) : state;
+        return state.Descriptor.Zone.IsReadOnly() ? throw Shared(id, state.Descriptor.Zone, state.Descriptor.Directory) : state;
     }
 
-    private CommandException Shared(string id, string directory)
+    private CommandException Shared(string id, ExtensionZone zone, string directory)
     {
+        if (zone == ExtensionZone.Company)
+        {
+            return new CommandException(ExtensionErrorCodes.ExtensionManaged, $"'{id}' belongs to your organization and only runs here: IT changes it in {directory}.");
+        }
+
         return new CommandException(ExtensionErrorCodes.ExtensionManaged,
             $"'{id}' comes from GitHub ({paths.RepositoryOf(directory)}) and only runs here: its author changes it, and an update would undo a change. To change it, copy its folder into a tab of your own.");
     }
@@ -611,6 +616,7 @@ public sealed partial class ExtensionManager(ExtensionHost host, ExtensionCatalo
             throw new CommandException(ExtensionErrorCodes.ExtensionExists, $"An extension with the id '{id}' exists already.");
         }
 
+        paths.RequireOwnButtons();
         var target = root is null ? paths.AuthoringRoot : paths.GetRoots().FirstOrDefault(candidate => ExtensionPaths.SamePath(candidate.Path, root) && candidate.Zone == ExtensionZone.Dev)?.Path
                                                          ?? throw new CommandException(ExtensionErrorCodes.Invalid, $"'{root}' is not one of your folders of extensions.");
         var directory = Path.Combine(target, id + suffix);
@@ -777,6 +783,7 @@ public sealed partial class ExtensionManager(ExtensionHost host, ExtensionCatalo
     /// </summary>
     public async Task<PackageInstallResult> InstallPackageAsync(string zipPath, bool overwrite, CancellationToken cancellationToken)
     {
+        paths.RequireOwnButtons();
         var info = Packages.ExtensionPackage.Validate(zipPath);
         var id = info.Manifest.Id;
         var existing = host.GetState(id);

@@ -4,6 +4,7 @@ import { bridge } from "revit-bridge";
 import { type AppInfo, type McpInfo, appCommands, browseFolder, openPath } from "../../api/app";
 import { type ExtensionRoots, extensionCommands } from "../../api/extensions";
 import { copy } from "./clipboard";
+import { ManagedNote, usePolicy } from "../../revit/policy";
 import { messageOf, useActions } from "./Actions";
 
 const states: Record<McpInfo["state"], string> = { off: "Off", listening: "Listening", portBusy: "Port in use" };
@@ -77,6 +78,7 @@ function McpSection() {
     onError: (error) => actions.toast(messageOf(error), "error"),
   });
   const mcp = info.data?.mcp;
+  const policy = usePolicy();
 
   return (
     <section>
@@ -87,10 +89,11 @@ function McpSection() {
         <>
           <label className="switch-row">
             <span>Let AI clients use AnalyseTool</span>
-            <button role="switch" aria-checked={mcp.enabled} className={`switch ${mcp.enabled ? "on" : ""}`} disabled={setEnabled.isPending} onClick={() => setEnabled.mutate(!mcp.enabled)}>
+            <button role="switch" aria-checked={mcp.enabled} className={`switch ${mcp.enabled ? "on" : ""}`} disabled={setEnabled.isPending || !policy.aiClients} onClick={() => setEnabled.mutate(!mcp.enabled)}>
               <span className="switch-knob" />
             </button>
           </label>
+          {!policy.aiClients && <ManagedNote>AI clients are turned off.</ManagedNote>}
           <p className="muted small">
             Claude Code, Codex, Cursor, VS Code, Gemini or any MCP client calls the commands of AnalyseTool and of your buttons.
             {mcp.enabled && mcp.state === "off" ? " It did not start: see the log, or turn it off and on." : ""}
@@ -101,12 +104,13 @@ function McpSection() {
               role="switch"
               aria-checked={!!mcp.scripting}
               className={`switch ${mcp.scripting ? "on" : ""}`}
-              disabled={setScripting.isPending}
+              disabled={setScripting.isPending || !policy.executeCode}
               onClick={() => setScripting.mutate(!mcp.scripting)}
             >
               <span className="switch-knob" />
             </button>
           </label>
+          {policy.aiClients && !policy.executeCode && <ManagedNote>Running any C# is turned off.</ManagedNote>}
           <p className={`small scripting-warning ${mcp.scripting ? "on" : ""}`}>
             ⚠ <code>ExecuteCode</code>: a client writes C# and AnalyseTool runs it in Revit with your Windows rights — it can change
             or delete anything in the model, and read or write files on this computer. A run is one undo step, and every run is
@@ -125,7 +129,7 @@ function McpSection() {
               </button>
             </dd>
           </dl>
-          <ConnectClient mcp={mcp} />
+          {policy.aiClients && <ConnectClient mcp={mcp} />}
         </>
       )}
     </section>
@@ -134,6 +138,7 @@ function McpSection() {
 
 function FoldersSection() {
   const actions = useActions();
+  const policy = usePolicy();
   const client = useQueryClient();
   const roots = useQuery({ queryKey: ["roots"], queryFn: ({ signal }) => bridge.invoke<ExtensionRoots>(extensionCommands.GetExtensionRoots, null, { signal }) });
   const change = useMutation({
@@ -167,7 +172,7 @@ function FoldersSection() {
                   {root.path}
                 </button>
                 <span className="muted small">
-                  {root.zone === "Dev" ? " · yours" : root.zone === "GitHub" ? " · from GitHub" : " · packages"}
+                  {root.zone === "Dev" ? " · yours" : root.zone === "GitHub" ? " · from GitHub" : root.zone === "Company" ? " · from your organization" : " · packages"}
                   {authoring ? " · new folders go here" : ""}
                 </span>
               </span>
@@ -176,7 +181,7 @@ function FoldersSection() {
                   Use
                 </button>
               )}
-              {!root.isDefault && (
+              {!root.isDefault && root.zone !== "Company" && (
                 <button
                   className="icon-button"
                   title="Remove from the list (nothing is deleted)"
@@ -191,9 +196,13 @@ function FoldersSection() {
           );
         })}
       </ul>
-      <button disabled={change.isPending} onClick={() => void addFolder()}>
-        Add a folder…
-      </button>
+      {policy.ownButtons ? (
+        <button disabled={change.isPending} onClick={() => void addFolder()}>
+          Add a folder…
+        </button>
+      ) : (
+        <ManagedNote>Buttons of your own are turned off; the files of the ones you have stay where they are.</ManagedNote>
+      )}
     </section>
   );
 }

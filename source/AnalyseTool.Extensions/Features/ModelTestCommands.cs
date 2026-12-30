@@ -154,7 +154,7 @@ public sealed record ModelTestStatistic(
     int Failed,
     int Errors,
     int Inconclusive,
-    string? LastStatus,
+    [property: WireValues("passed", "failed", "error", "inconclusive", "skipped")] string? LastStatus,
     DateTimeOffset? LastRun,
     int LastNew,
     string? LastError,

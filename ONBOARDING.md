@@ -967,6 +967,38 @@ Two traps worth knowing before your first release:
 
 ---
 
+## 11. For administrators: rules for an organization
+
+Copy `Policies\AnalyseTool.admx` and `Policies\en-US\AnalyseTool.adml` from the folder of the add-in into the central store
+(`\\<domain>\SYSVOL\<domain>\Policies\PolicyDefinitions`), or import them in Intune (*Devices › Configuration › Import ADMX*).
+The rules are under **AnalyseTool**, for the computer and for the user; the one for the computer wins. They end up in
+`HKLM` or `HKCU\SOFTWARE\Policies\AnalyseTool`, which a script can write too:
+
+| Name | Type | What it does |
+| --- | --- | --- |
+| `AiClientsAllowed` | DWORD | `0`: no AI client can connect (MCP) |
+| `ExecuteCodeAllowed` | DWORD | `0`: AI clients cannot run any C# (`ExecuteCode`) |
+| `OwnButtonsAllowed` | DWORD | `0`: buttons, folders and packages of the user do not load, and none can be made or installed; the files stay |
+| `GitHubButtonsAllowed` | DWORD | `0`: no buttons from GitHub |
+| `GitHubAuthors` | subkey, strings `1`, `2`, … | only from these: `owner` or `owner/repository` |
+| `CompanyFolders` | subkey, strings `1`, `2`, … | folders of buttons every user gets: full paths, `%ProgramData%` and the like work |
+| `UpdateCheckAllowed` | DWORD | `0`: AnalyseTool does not ask GitHub for new versions |
+
+```
+reg add "HKLM\SOFTWARE\Policies\AnalyseTool" /v AiClientsAllowed /t REG_DWORD /d 0
+reg add "HKLM\SOFTWARE\Policies\AnalyseTool\CompanyFolders" /v 1 /t REG_SZ /d "\\server\bim\buttons"
+```
+
+- **A rule only forbids.** `1`, or no rule, leaves the choice to the user: nothing is turned on for them.
+- **Read when Revit starts.** A changed rule needs a restart of Revit.
+- **Buttons of the organization** have the layout of §2. They only run: the user cannot change or remove them, and one of the
+  user with the same id does not load. AnalyseTool never writes to the folder; the builds go to the profile of the user.
+  Who can write there runs code in Revit of everyone, so keep that to a few people.
+- **To keep AI from running code at all**, forbid `ExecuteCode` **and** buttons of the user: an AI client can write a button too.
+- **The rules guide, they do not protect** against someone who may change the files of AnalyseTool itself.
+
+---
+
 ## Reference: the SDK surface
 
 ```csharp
