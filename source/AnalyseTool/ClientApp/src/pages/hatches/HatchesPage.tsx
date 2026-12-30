@@ -61,6 +61,8 @@ export function HatchesPage() {
   const [orientation, setOrientation] = useState<HatchOrientation>("View");
   const [zoom, setZoom] = useState(1);
   const [busy, setBusy] = useState(false);
+  /** The hatch this page made last: its name stays in the field, and that is no conflict to warn of. */
+  const [created, setCreated] = useState<number | null>(null);
 
   const [rows, setRows] = useState<HatchGrid[]>(presets[0].grids);
 
@@ -185,6 +187,7 @@ export function HatchesPage() {
     try {
       const request: CreateFillPatternRequest = { name: trimmed, grids, isModel, orientation, overwrite: !!existing };
       const result = await invoke<CreateFillPatternResult>(toolCommands.CreateFillPattern, request);
+      setCreated(result.pattern.id);
       notify.success(`«${result.pattern.name}» ${result.replaced ? "has the new lines" : "is in the document"}`, "Choose it in a filled region type or a material.");
       void queryClient.invalidateQueries({ queryKey: [document.data?.key ?? null, toolCommands.GetFillPatterns] });
     } catch (error) {
@@ -295,7 +298,13 @@ export function HatchesPage() {
           )}
 
           <section className="panel hatch-panel">
-            <Field label="Name" validationState={existing ? "warning" : "none"} validationMessage={existing ? "The document has a hatch of this name." : undefined}>
+            <Field
+              label="Name"
+              validationState={!existing ? "none" : existing.id === created ? "success" : "warning"}
+              validationMessage={
+                !existing ? undefined : existing.id === created ? "Created. For one more hatch, type another name." : "The document has a hatch of this name."
+              }
+            >
               <Input value={name} onChange={(_, data) => setName(data.value)} placeholder="Bricks 5 x 3" />
             </Field>
             <Field label="Kind">
