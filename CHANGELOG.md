@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [2.3.0] / 2026-12-30
 
 - 🩺 **AnalyseTool comes with model tests**: the folder **AnalyseTool** on the Tests tab holds **Model health** (23 checks of any model: warnings, links and CAD, rooms, sheets, views, duplicate types, purge, file size) and **Naming** (no «Copy 1», no Generic types placed, names of sheets, views, rooms, families and materials). It updates with AnalyseTool and cannot be changed; New folder and New suite start a suite of your own from either.
 - 🧰 **More conditions for model tests (Sdk 1.4)**: `NotMatches` and `NotOneOf` for what a standard forbids, and `Assert.NotEmpty(element, BuiltInParameter)` in code tests.
