@@ -1,6 +1,6 @@
 # Changelog
 
-## [2.2.0] / unreleased
+## [2.2.0] / 2026-12-30
 
 - 🤝 **Buttons from GitHub**: profile › Packages and GitHub › **Add from GitHub…** takes the link to a public repository of tabs (or a branch or a folder of it), shows which buttons come and, once you trust the author, installs them — no git, no account. They only run here, their author changes them; when the repository has something newer, a dot on your initials and an **Update** button say so. The preview names what would not run: a DLL without a build for this Revit, a page that is not in the repository.
 - 📋 **The preview of a link names the entries of a menu** (`Select › Doors`) instead of the menu once per entry.
