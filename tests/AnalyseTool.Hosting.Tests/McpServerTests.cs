@@ -70,8 +70,8 @@ public sealed class McpServerTests
     {
         // Two Revit versions, one token: 2025 does not have McpPoint, 2026 does
         var connectionFile = McpTestServer.NewConnectionFile();
-        await using var revit2025 = await McpTestServer.StartAsync(connectionFile, McpTestServer.FreePort(), "2025", typeof(McpGreetCommand));
-        await using var revit2026 = await McpTestServer.StartAsync(connectionFile, McpTestServer.FreePort(), "2026", typeof(McpGreetCommand), typeof(McpPointCommand));
+        await using var revit2025 = await McpTestServer.StartAsync(connectionFile, null, "2025", typeof(McpGreetCommand));
+        await using var revit2026 = await McpTestServer.StartAsync(connectionFile, null, "2026", typeof(McpGreetCommand), typeof(McpPointCommand));
         await using var client = await revit2025.ConnectAsync(HandshakeProtocolVersion);
 
         var forwarded = await client.CallToolAsync("McpPoint", new Dictionary<string, object?> { ["revit"] = "2026" });
@@ -417,24 +417,37 @@ internal sealed class McpTestServer : IAsyncDisposable
 
     public static Task<McpTestServer> StartAsync(params Type[] commands)
     {
-        return StartAsync(NewConnectionFile(), FreePort(), commands);
+        return StartAsync(NewConnectionFile(), commands);
     }
 
     public static Task<McpTestServer> StartAsync(string connectionFile, params Type[] commands)
     {
-        return StartAsync(connectionFile, FreePort(), commands);
+        return StartAsync(connectionFile, null, commands);
     }
 
-    public static Task<McpTestServer> StartAsync(string connectionFile, int port, params Type[] commands)
+    public static Task<McpTestServer> StartAsync(string connectionFile, int? port, params Type[] commands)
     {
         return StartAsync(connectionFile, port, "2026", commands);
     }
 
-    public static async Task<McpTestServer> StartAsync(string connectionFile, int port, string revitVersion, params Type[] commands)
+    public static async Task<McpTestServer> StartAsync(string connectionFile, int? port, string revitVersion, params Type[] commands)
     {
-        var host = BuildHost(connectionFile, port, enabled: true, revitVersion, commands);
-        await host.StartAsync();
-        return new McpTestServer(host, port, connectionFile);
+        for (var attempt = 1; ; attempt++)
+        {
+            var chosen = port ?? FreePort();
+            var host = BuildHost(connectionFile, chosen, enabled: true, revitVersion, commands);
+            await host.StartAsync();
+
+            // A free port can be taken before the server listens on it, by a test running beside this one: the client would
+            // then talk to that server, which refuses the token. A test that names its port gets that port
+            if (port is not null || attempt == 10 || host.Services.GetRequiredService<McpHttpServer>().GetInfo().State == McpEndpointState.Listening)
+            {
+                return new McpTestServer(host, chosen, connectionFile);
+            }
+
+            await host.StopAsync();
+            host.Dispose();
+        }
     }
 
     public static IHost BuildHost(string connectionFile, int port, bool enabled, params Type[] commands)
