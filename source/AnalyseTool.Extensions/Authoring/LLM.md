@@ -10,6 +10,9 @@ functionality **without rebuilding the host**: an extension is a folder of C# so
 an HTML page) that AnalyseTool compiles inside Revit. Saving a file reloads the extension by itself; every
 folder has its own version history (git) that the user controls from the AnalyseTool window.
 
+The same way you write **model tests**: checks of the open model in C#, what unit tests are to code. They validate the
+user's model, and they are **your way to check your own work** whenever you change one (§11).
+
 ---
 
 ## 1. What to generate
@@ -18,6 +21,7 @@ folder has its own version history (git) that the user controls from the Analyse
 | --- | --- | --- | --- |
 | **C# sources** | `.cs` files in a button folder that AnalyseTool compiles (§1.1, §5) | **ADDS** commands | **always — this is the default** |
 | **JS / UI** | an HTML page | **CONSUMES** commands via `AT.invoke(...)` | when the extension needs a page |
+| **Model tests** | `.cs` files in a folder `<name>.tests` (§11) | **CHECK** the open model, repair what fails | when a model must keep rules (a BEP, naming, required parameters, clashes) — not a button that lists errors |
 | **C# project** | a `.dll` per Revit year the author builds (§4) | ADDS commands | only for NuGet packages with dependencies, native libraries, embedded resources or closed code — decide with §4.1 |
 
 **The principle:** C# extensions *add* commands to a shared pipeline; JS pages *consume* them.
@@ -772,6 +776,8 @@ Connected over MCP you run the whole loop yourself — AnalyseTool exposes it as
 - **ALWAYS** return a named record or class, not an anonymous object or `object`: an AI client sees its schema, so it
   knows what comes back. The schema has the names and enum values as they are written (an enum is a number unless it
   has `[JsonConverter(typeof(StringEnumConverter))]`).
+- **ALWAYS** check a change of the model with the model tests: before it, and on the changed elements after it. Correct
+  what you broke, report what failed before (§11). **NEVER** accept failures or loosen a test to make it pass.
 - **NEVER** ship copies of `AnalyseTool.Sdk` / Revit API / `Newtonsoft.Json` in the extension output.
 - **NEVER** touch the WebView, sockets, or threads from a command — return a serializable object.
 - **Category names are language-specific.** On a German Revit a wall's category is `"Wände"`, not
@@ -806,6 +812,7 @@ model) in the payload or from your own settings file, and run the call **outside
 - [ ] `[RevitCommand]` with a clear `Description`; `ReadOnly`/`Destructive` set correctly; a
       `[Description]` on every input field.
 - [ ] UI: `index.html` calling `window.AT.invoke(...)`; `base: "./"` if framework-built.
+- [ ] It changes the model: run it with the user's yes, then the model tests on the changed elements (§11).
 - [ ] Tell the user where the folder is; a saved file reloads by itself, and the button appears without a restart.
 
 ---
