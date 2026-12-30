@@ -874,7 +874,7 @@ Two things worth knowing:
 - **Arbitrary C# (`ExecuteCode`) is off unless a person turns it on** (profile › AI clients › **Let AI clients run any C#**, i.e. `Scripting:Enabled`; on in Debug builds); an
   agent cannot flip it for itself. Buttons do not need it: their C# is compiled from their folder.
 - **An agent can use the page of your button** once you allow it (profile › AI clients › **Let AI clients use the pages of my
-  buttons**, off by default): it opens the page in a window of its own, reads it, clicks and types (`OpenButtonPage`,
+  buttons**, off by default): it opens the page in a window of its own or over the pane, reads it, clicks and types (`OpenButtonPage`,
   `ReadPage`, `ActOnPage`, `CapturePage`). Only buttons of your own folders, never the windows you opened; and the page
   then calls only commands that are open to AI clients.
 

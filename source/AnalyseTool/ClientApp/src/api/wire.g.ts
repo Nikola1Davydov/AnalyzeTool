@@ -1310,6 +1310,8 @@ export interface OpenButtonPageRequest {
   key: string;
   /** Show the user what you do: a pointer goes to the element and the text comes letter by letter. On by default; off is about a second faster per action. */
   animate?: boolean;
+  /** true — over the AnalyseTool pane, next to the model; false — in a window of its own. Without it: where the button opens its page for the user. */
+  inPane?: boolean | null;
 }
 
 /** Input of `OpenPath`. */

@@ -741,7 +741,7 @@ Connected over MCP you run the whole loop yourself — AnalyseTool exposes it as
 | Read / write code | `ListExtensionFiles`, `ReadExtensionFile`, `WriteExtensionFile { id, path, content }` | Writing reloads at once; the answer carries the compiler diagnostics. |
 | Check it | `BuildExtension { id }` | `success` and diagnostics with file/line/column. |
 | Try it | the command itself (`<id>.<Command>`), or `ExecuteCode` for a throwaway snippet | Its result. |
-| Try its page | `OpenButtonPage { key: "<id>/<name>" }`, then `ActOnPage { action, element?, text? }`, `ReadPage`, `CapturePage` | What the page shows as text, with a number for everything that can be operated, and its script errors. Off until the user allows it (`ai_pages_off`: ask them). Open it again after changing its files. The page then calls only commands that are open to AI clients: not those with `HiddenFromMcp`, not the settings of AnalyseTool. |
+| Try its page | `OpenButtonPage { key: "<id>/<name>", inPane? }`, then `ActOnPage { action, element?, text? }`, `ReadPage`, `CapturePage` | What the page shows as text, with a number for everything that can be operated, and its script errors. Off until the user allows it (`ai_pages_off`: ask them). Open it again after changing its files. The page then calls only commands that are open to AI clients: not those with `HiddenFromMcp`, not the settings of AnalyseTool. |
 | Keep it | `SaveExtensionVersion { id, message }` | The new version (null when nothing changed). |
 | History | `GetExtensionVersions`, `GetExtensionDiff { id, from?, to? }`, `RestoreExtensionVersion`, `PinExtensionVersion` | Versions, diffs, restore and pin. |
 

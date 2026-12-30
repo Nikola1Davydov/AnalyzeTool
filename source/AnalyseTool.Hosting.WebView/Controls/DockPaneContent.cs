@@ -1,4 +1,3 @@
-using System.Windows.Controls;
 using Autodesk.Revit.UI;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -15,8 +14,9 @@ namespace AnalyseTool.Hosting.WebView.Controls;
 ///         saved layout at any time after that; the WebView initializes on <c>Loaded</c>.
 ///     </para>
 ///     <para>One pane for every page: another route only navigates the same WebView.</para>
+///     <para>A page an AI client uses lies over it for a while: the WebView of the user is never operated.</para>
 /// </remarks>
-internal sealed class DockPaneContent : ContentControl
+internal sealed class DockPaneContent : LendingSurface
 {
     private WebViewServices? _services;
     private string _route;
@@ -45,29 +45,32 @@ internal sealed class DockPaneContent : ContentControl
             return;
         }
 
-        (Content as WebViewHost)?.Dispose();
-        Content = new WebViewHost(_services, page);
+        EndLoan();
+        (Own as WebViewHost)?.Dispose();
+        Own = new WebViewHost(_services, page);
     }
 
     /// <summary>Lets the ClientApp page of the pane show an external page in a frame.</summary>
     public Task MountAsync(ExternalPage page)
     {
         EnsureHost();
-        return Content is WebViewHost { Page: null } host ? host.MountAsync(page) : Task.CompletedTask;
+        return Own is WebViewHost { Page: null } host ? host.MountAsync(page) : Task.CompletedTask;
     }
 
     public void Navigate(string route)
     {
         _route = route;
-        if (Content is WebViewHost { Page: not null } external)
+        // The user, or a button they clicked, wants the pane
+        EndLoan();
+        if (Own is WebViewHost { Page: not null } external)
         {
             external.Dispose();
-            Content = null;
+            Own = null;
             EnsureHost();
             return;
         }
 
-        if (Content is WebViewHost host)
+        if (Own is WebViewHost host)
         {
             host.Navigate(route);
         }
@@ -79,9 +82,9 @@ internal sealed class DockPaneContent : ContentControl
 
     private void EnsureHost()
     {
-        if (_services is not null && Content is not WebViewHost && IsLoaded)
+        if (_services is not null && Own is not WebViewHost && IsLoaded)
         {
-            Content = new WebViewHost(_services, _route);
+            Own = new WebViewHost(_services, _route);
         }
     }
 }

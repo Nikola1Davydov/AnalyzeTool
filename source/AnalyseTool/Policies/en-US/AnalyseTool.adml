@@ -19,7 +19,7 @@ Disabled: the command does not exist, and the user cannot turn it on.
 
 An AI client can still write a button of the user, whose code runs in Revit too. To rule that out, disable "Allow buttons of the user" as well.</string>
       <string id="AiPagesAllowed">Allow AI clients to use the pages of buttons</string>
-      <string id="AiPagesAllowed_Explain">An AI client opens the page of a button of the user in a window of its own, reads it, clicks and types in it. Such a page can call only the commands that are open to AI clients.
+      <string id="AiPagesAllowed_Explain">An AI client opens the page of a button of the user in a window of its own or over the pane, reads it, clicks and types in it. Such a page can call only the commands that are open to AI clients.
 
 Enabled or not configured: the user decides (off by default).
 Disabled: no AI client can open a page, and the user cannot turn it on.</string>

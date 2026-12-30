@@ -5,6 +5,7 @@ using System.Windows.Media;
 using AnalyseTool.Hosting.Commands;
 using AnalyseTool.Hosting.WebView.Controls;
 using Autodesk.Revit.UI;
+using Nice3point.Revit.Toolkit;
 
 namespace AnalyseTool.Hosting.WebView.Automation;
 
@@ -61,9 +62,15 @@ public static class PageErrorCodes
     public const string CommandNotForAi = "command_not_for_ai";
 }
 
+/// <summary>How <see cref="IPageAutomation.OpenAsync" /> opens a page.</summary>
+/// <param name="Animate">Show the user what the client does: a pointer, clicks, text letter by letter.</param>
+/// <param name="InPane">Over the dock pane instead of in a window; a window when the add-in has no pane.</param>
+[PublicAPI]
+public sealed record PageOpenOptions(bool Animate = true, bool InPane = false);
+
 /// <summary>
-///     One window whose page an AI client reads and operates. It is a window of its own, marked as such: the windows the user
-///     opened are never operated.
+///     One page an AI client reads and operates: in a window of its own or over the dock pane, marked as such. The pages the
+///     user opened, the pane itself included, are never operated.
 /// </summary>
 /// <remarks>
 ///     Any page may call any command of the pipeline, settings included. A page a client operates — and may have written —
@@ -72,13 +79,13 @@ public static class PageErrorCodes
 [PublicAPI]
 public interface IPageAutomation
 {
-    /// <summary>Opens a page in the window, in place of the one there; the same page again is loaded anew.</summary>
+    /// <summary>Opens a page, in place of the one there; the same page again is loaded anew.</summary>
     /// <param name="page">The page.</param>
     /// <param name="title">The title of the window.</param>
     /// <param name="allowsCommand">The commands the page may call.</param>
-    /// <param name="animate">Show the user what the client does: a pointer, clicks, text letter by letter.</param>
+    /// <param name="options">Where it opens, and how it shows what the client does.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
-    Task<PageSnapshot> OpenAsync(ExternalPage page, string title, Func<string, bool> allowsCommand, bool animate, CancellationToken cancellationToken);
+    Task<PageSnapshot> OpenAsync(ExternalPage page, string title, Func<string, bool> allowsCommand, PageOpenOptions options, CancellationToken cancellationToken);
 
     /// <summary>Reads the open page.</summary>
     Task<PageSnapshot> ReadAsync(CancellationToken cancellationToken);
@@ -89,48 +96,85 @@ public interface IPageAutomation
     /// <summary>Returns a PNG of the open page.</summary>
     Task<byte[]> CaptureAsync(CancellationToken cancellationToken);
 
-    /// <summary>Closes the window, if it is open.</summary>
+    /// <summary>Closes the page, if one is open.</summary>
     Task CloseAsync();
 }
 
 /// <inheritdoc cref="IPageAutomation" />
-internal sealed class PageAutomation(WebViewServices services, UIControlledApplication application) : IPageAutomation
+internal sealed class PageAutomation(WebViewServices services, UIControlledApplication application, DockPaneContent? dockPane = null) : IPageAutomation
 {
     private readonly SemaphoreSlim _one = new(1, 1);
-    private WebViewWindow? _window;
+    private OpenedPage? _open;
 
-    public Task<PageSnapshot> OpenAsync(ExternalPage page, string title, Func<string, bool> allowsCommand, bool animate, CancellationToken cancellationToken)
+    public Task<PageSnapshot> OpenAsync(ExternalPage page, string title, Func<string, bool> allowsCommand, PageOpenOptions options, CancellationToken cancellationToken)
     {
         return OnUiAsync(async () =>
         {
-            // Opened again it stays where the user moved it
-            var place = _window is { WindowState: WindowState.Normal } open ? (open.Left, open.Top) : ((double Left, double Top)?)null;
-            _window?.Close();
-            var host = new WebViewHost(services, page) { AutomationCommands = allowsCommand, AutomationAnimated = animate };
-            var window = new WebViewWindow(host, new WebViewWindowOptions { Title = $"{title} · AI client", Width = 900, Height = 730 }, title, application.MainWindowHandle)
+            // Opened again a window stays where the user moved it
+            var place = _open?.Window is { WindowState: WindowState.Normal } last ? (last.Left, last.Top) : ((double Left, double Top)?)null;
+            _open?.Close();
+            var host = new WebViewHost(services, page) { AutomationCommands = allowsCommand, AutomationAnimated = options.Animate };
+            if (options.InPane && dockPane is not null)
             {
-                // The user keeps working in Revit
-                ShowActivated = false
-            };
-            if (place is { } point)
+                OpenInPane(dockPane, host);
+            }
+            else
             {
-                window.WindowStartupLocation = WindowStartupLocation.Manual;
-                window.Left = point.Left;
-                window.Top = point.Top;
+                OpenInWindow(host, title, place);
             }
 
-            window.Closed += (_, _) =>
-            {
-                if (ReferenceEquals(_window, window))
-                {
-                    _window = null;
-                }
-            };
-            Mark(window, host);
-            _window = window;
-            window.Show();
             return await (await DriverAsync(cancellationToken)).ReadAsync(cancellationToken);
         }, cancellationToken);
+    }
+
+    private void OpenInWindow(WebViewHost host, string title, (double Left, double Top)? place)
+    {
+        var window = new WebViewWindow(host, new WebViewWindowOptions { Title = $"{title} · AI client", Width = 900, Height = 730 }, title, application.MainWindowHandle)
+        {
+            // The user keeps working in Revit
+            ShowActivated = false
+        };
+        if (place is { } point)
+        {
+            window.WindowStartupLocation = WindowStartupLocation.Manual;
+            window.Left = point.Left;
+            window.Top = point.Top;
+        }
+
+        var opened = new OpenedPage(host, window, window.Close);
+        window.Closed += (_, _) => Closed(opened);
+        window.Content = null;
+        window.Content = Marked(host, "An AI client uses this page. Close the window to stop it.", null);
+        _open = opened;
+        window.Show();
+    }
+
+    private void OpenInPane(DockPaneContent pane, WebViewHost host)
+    {
+        var opened = new OpenedPage(host, null, pane.EndLoan);
+        pane.Lend(Marked(host, "An AI client uses this page.", pane.EndLoan), () =>
+        {
+            Closed(opened);
+            host.Dispose();
+        });
+        _open = opened;
+        try
+        {
+            RevitContext.UiApplication.GetDockablePane(pane.Id).Show();
+        }
+        catch (Exception exception)
+        {
+            pane.EndLoan();
+            throw new CommandException(PageErrorCodes.PageFailed, $"Revit does not show the pane now: {exception.Message} Open the page in a window (inPane: false).", exception);
+        }
+    }
+
+    private void Closed(OpenedPage page)
+    {
+        if (ReferenceEquals(_open, page))
+        {
+            _open = null;
+        }
     }
 
     public Task<PageSnapshot> ReadAsync(CancellationToken cancellationToken)
@@ -150,21 +194,21 @@ internal sealed class PageAutomation(WebViewServices services, UIControlledAppli
 
     public async Task CloseAsync()
     {
-        // Not behind a running call: closing the window is what ends it
+        // Not behind a running call: closing the page is what ends it
         if (Application.Current?.Dispatcher is { } dispatcher)
         {
-            await dispatcher.InvokeAsync(() => _window?.Close());
+            await dispatcher.InvokeAsync(() => _open?.Close());
         }
     }
 
     private async Task<PageDriver> DriverAsync(CancellationToken cancellationToken)
     {
-        if (_window is not { } window)
+        if (_open is not { } page)
         {
             throw new CommandException(PageErrorCodes.NoPage, "No page is open for AI clients, or the user closed it. Open one with OpenButtonPage.");
         }
 
-        if (window.WindowState == WindowState.Minimized)
+        if (page.Window is { WindowState: WindowState.Minimized } window)
         {
             // A minimized page draws nothing
             window.WindowState = WindowState.Normal;
@@ -172,7 +216,7 @@ internal sealed class PageAutomation(WebViewServices services, UIControlledAppli
 
         try
         {
-            return await window.Host.Driver.WaitAsync(TimeSpan.FromSeconds(20), cancellationToken);
+            return await page.Host.Driver.WaitAsync(TimeSpan.FromSeconds(20), cancellationToken);
         }
         catch (TimeoutException)
         {
@@ -180,23 +224,31 @@ internal sealed class PageAutomation(WebViewServices services, UIControlledAppli
         }
     }
 
-    /// <summary>The line above the page that says who uses it.</summary>
-    private static void Mark(WebViewWindow window, WebViewHost host)
+    /// <summary>A page under the line that says who uses it.</summary>
+    private static DockPanel Marked(WebViewHost host, string text, Action? stop)
     {
-        var line = new TextBlock
+        var line = new DockPanel { Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x0F, 0x6C, 0xBD)) };
+        if (stop is not null)
         {
-            Text = "An AI client uses this page. Close the window to stop it.",
+            var button = new Button { Content = "Stop", Padding = new Thickness(12, 2, 12, 2), Margin = new Thickness(0, 4, 8, 4), VerticalAlignment = VerticalAlignment.Center };
+            button.Click += (_, _) => stop();
+            DockPanel.SetDock(button, Dock.Right);
+            line.Children.Add(button);
+        }
+
+        line.Children.Add(new TextBlock
+        {
+            Text = text,
             Foreground = Brushes.White,
-            Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x0F, 0x6C, 0xBD)),
             Padding = new Thickness(12, 6, 12, 6),
+            VerticalAlignment = VerticalAlignment.Center,
             TextWrapping = TextWrapping.Wrap
-        };
+        });
         DockPanel.SetDock(line, Dock.Top);
-        window.Content = null;
         var panel = new DockPanel();
         panel.Children.Add(line);
         panel.Children.Add(host);
-        window.Content = panel;
+        return panel;
     }
 
     private async Task<T> OnUiAsync<T>(Func<Task<T>> work, CancellationToken cancellationToken)
@@ -210,7 +262,7 @@ internal sealed class PageAutomation(WebViewServices services, UIControlledAppli
         }
         catch (Exception exception) when (exception is ObjectDisposedException or System.Runtime.InteropServices.COMException or InvalidOperationException)
         {
-            // The user closed the window in the middle
+            // The user closed the page in the middle
             throw new CommandException(PageErrorCodes.NoPage, "The page was closed. Open it again with OpenButtonPage.", exception);
         }
         finally
@@ -218,4 +270,9 @@ internal sealed class PageAutomation(WebViewServices services, UIControlledAppli
             _one.Release();
         }
     }
+
+    /// <param name="Host">The page.</param>
+    /// <param name="Window">Its window; <see langword="null" /> over the pane.</param>
+    /// <param name="Close">Ends it.</param>
+    private sealed record OpenedPage(WebViewHost Host, WebViewWindow? Window, Action Close);
 }
