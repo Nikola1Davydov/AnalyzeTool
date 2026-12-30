@@ -322,6 +322,35 @@ public sealed class GitHubSourceTests
     }
 
     [Test]
+    public async Task SourcesWithoutTheirBuild_ComeWithANote()
+    {
+        using var shared = new Shared();
+        var files = Button();
+        files["Sheets.tab/Numbering.panel/Table.pushbutton/bundle.json"] = """{ "name": "Table", "page": "dist/index.html" }""";
+        files["excel/plugin.json"] = """{ "schema": 2, "id": "acme.excel", "name": "Excel", "version": "1.0.0", "build": "author", "entryAssembly": "Acme.Excel.dll" }""";
+        shared.GitHub.Push("Sources only", files);
+
+        var preview = await shared.Sources.PreviewAsync(Link, CancellationToken.None);
+
+        await Assert.That(preview.Notes.Count).IsEqualTo(2);
+        await Assert.That(preview.Notes[0]).Contains("No build for Revit").And.Contains("Excel");
+        await Assert.That(preview.Notes[1]).Contains("The page is not in the repository: Table.");
+    }
+
+    [Test]
+    [Arguments(true, "Try again in an hour")]
+    [Arguments(false, "firewall or proxy")]
+    public async Task ARefusedRequest_IsALimitOnlyWhenGitHubSaysSo(bool limited, string expected)
+    {
+        using var shared = new Shared();
+        shared.GitHub.Refuses = limited ? "0" : "42";
+
+        var exception = await Assert.That(() => shared.Sources.PreviewAsync(Link, CancellationToken.None)).Throws<CommandException>();
+
+        await Assert.That(exception!.Message).Contains(expected);
+    }
+
+    [Test]
     public async Task APrivateOrMissingRepository_SaysSo()
     {
         using var shared = new Shared();
@@ -395,6 +424,9 @@ public sealed class GitHubSourceTests
 
         public bool Offline { get; set; }
 
+        /// <summary>Answers 403 with this many requests left.</summary>
+        public string? Refuses { get; set; }
+
         /// <summary>How often the latest commit was asked for.</summary>
         public int Questions { get; private set; }
 
@@ -417,6 +449,13 @@ public sealed class GitHubSourceTests
             if (Offline)
             {
                 throw new HttpRequestException("No network");
+            }
+
+            if (Refuses is not null)
+            {
+                var refused = new HttpResponseMessage(HttpStatusCode.Forbidden);
+                refused.Headers.Add("x-ratelimit-remaining", Refuses);
+                return Task.FromResult(refused);
             }
 
             if (address.Host == "api.github.com" && address.AbsolutePath.StartsWith("/repos/acme/buttons/commits", StringComparison.Ordinal))

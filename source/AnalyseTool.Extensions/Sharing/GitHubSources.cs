@@ -339,8 +339,44 @@ public sealed class GitHubSources(GitHubClient github, ExtensionPaths paths, Ext
             notes.Add($"Skipped, because you have a button with the same id already: {string.Join(", ", taken)}.");
         }
 
+        // Sources pushed without what their author builds: the buttons would come and do nothing
+        var unbuilt = descriptors
+            .Where(descriptor => descriptor.Kind == ExtensionKind.Dll && descriptor.EntryAssemblyPath is null)
+            .Select(descriptor => descriptor.Manifest.Name ?? descriptor.Id)
+            .ToList();
+        if (unbuilt.Count > 0)
+        {
+            notes.Add($"No build for Revit {host.RevitVersion}: {string.Join(", ", unbuilt)}. The author has to push the DLLs too, in a folder {host.RevitVersion}\\.");
+        }
+
+        var withoutPage = descriptors.SelectMany(MissingPages).ToList();
+        if (withoutPage.Count > 0)
+        {
+            notes.Add($"The page is not in the repository: {string.Join(", ", withoutPage)}. The author may publish the finished buttons on another branch.");
+        }
+
         notes.AddRange(problems.Select(problem => $"{Path.GetFileName(problem.Key)}: {problem.Value}"));
         return (folders, notes);
+    }
+
+    /// <summary>The buttons of an extension that open a page file it does not have.</summary>
+    private static IEnumerable<string> MissingPages(ExtensionDescriptor descriptor)
+    {
+        var ui = descriptor.Manifest.Ui;
+        if (ui is null || !string.IsNullOrWhiteSpace(ui.DevUrl))
+        {
+            return [];
+        }
+
+        return ui.EffectiveButtons()
+            .SelectMany(button => button.Items is { Count: > 0 } items ? items : [button])
+            .Where(button => string.IsNullOrWhiteSpace(button.Command))
+            .Where(button =>
+            {
+                var page = (string.IsNullOrWhiteSpace(button.EntryHtml) ? ui.EntryHtml : button.EntryHtml) ?? "index.html";
+                return !File.Exists(Path.Combine(descriptor.Directory, page.Split('?', '#')[0].TrimStart('/', '\\')));
+            })
+            .Select(button => Usage.ButtonUsageStore.Normalize(button.Name));
     }
 
     /// <summary>

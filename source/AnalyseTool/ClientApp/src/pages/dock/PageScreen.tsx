@@ -10,17 +10,28 @@ export function PageScreen({ url, title }: { url: string; title: string }) {
   const origin = new URL(url).origin;
 
   useEffect(() => {
+    const running = new Map<string, AbortController>();
     const onMessage = (event: MessageEvent) => {
       const message = event.data as { type?: string; id?: string; command?: string; payload?: unknown } | null;
       // Only the page of this screen, from its own origin
-      if (event.origin !== origin || event.source !== frame.current?.contentWindow || message?.type !== "at-invoke" || !message.id || !message.command) return;
-      const reply = (answer: Record<string, unknown>) => frame.current?.contentWindow?.postMessage({ type: "at-result", id: message.id, ...answer }, origin);
+      if (event.origin !== origin || event.source !== frame.current?.contentWindow || !message?.id) return;
+      const id = message.id;
+      if (message.type === "at-cancel") {
+        running.get(id)?.abort();
+        return;
+      }
+      if (message.type !== "at-invoke" || !message.command) return;
+      const post = (answer: Record<string, unknown>) => frame.current?.contentWindow?.postMessage({ id, ...answer }, origin);
+      const reply = (answer: Record<string, unknown>) => post({ type: "at-result", ...answer });
+      const abort = new AbortController();
+      running.set(id, abort);
       bridge
-        .invoke(message.command, message.payload ?? null)
+        .invoke(message.command, message.payload ?? null, { onProgress: (value) => post({ type: "at-progress", value }), signal: abort.signal })
         .then((value) => reply({ value }))
         .catch((error: unknown) =>
           reply({ error: { code: error instanceof CommandError ? error.code : "failed", message: error instanceof Error ? error.message : String(error) } }),
-        );
+        )
+        .finally(() => running.delete(id));
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);

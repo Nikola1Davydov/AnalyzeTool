@@ -134,6 +134,8 @@ public sealed class GitHubClient(HttpMessageHandler handler)
         }
 
         var status = response.StatusCode;
+        var limited = status == HttpStatusCode.TooManyRequests || response.Headers.RetryAfter is not null
+                      || (response.Headers.TryGetValues("x-ratelimit-remaining", out var remaining) && remaining.FirstOrDefault() == "0");
         response.Dispose();
         throw status switch
         {
@@ -142,7 +144,10 @@ public sealed class GitHubClient(HttpMessageHandler handler)
                     ? $"GitHub has no public repository {link.Repository}. A private one cannot be used."
                     : $"GitHub has no public repository {link.Repository} with a branch «{link.Branch}». A private one cannot be used."),
             HttpStatusCode.Conflict => new CommandException(CommandErrorCodes.NotFound, $"The repository {link.Repository} is empty."),
-            HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests => Unavailable("GitHub takes no more requests from this network for now. Try again in an hour."),
+            // Without an account GitHub counts requests per address: a whole office shares one limit
+            HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests when limited => Unavailable("GitHub takes no more requests from this network for now. Try again in an hour."),
+            HttpStatusCode.Forbidden or HttpStatusCode.ProxyAuthenticationRequired => Unavailable(
+                $"The request to GitHub was refused ({(int)status}). A firewall or proxy of your network may block it, or GitHub blocks {link.Repository}."),
             _ => Unavailable($"GitHub answered {(int)status}.")
         };
     }
