@@ -856,9 +856,36 @@ be pasted into the agent rather than read end-to-end.
 
 ## 10. Publishing your extension
 
-Everything above gets an extension running on **your** machine. To hand it to someone else you
-need one zip that covers every Revit version — which is exactly the folder layout from §2, so
-there is nothing new to learn.
+Everything above gets an extension running on **your** machine. To hand it to someone else there are two ways: tabs of C# buttons are shared by a link to GitHub, a DLL extension as one zip that covers every
+Revit version.
+
+### 10.1 Tabs: a link to GitHub
+
+A tab is shared by pushing its folders to a public GitHub repository:
+
+```
+<repository>\
+    Sheets.tab\Numbering.panel\Renumber.pushbutton\...
+    Rooms.tab\...
+    bep-office.tests\...        model tests come along too
+```
+
+- **Push the files without the `.git` of the button folders.** Every button has a history of its own, and git pushes a folder
+  with a `.git` in it as an empty link. Copy the tab into the clone of the repository, again before every push:
+
+  ```
+  robocopy "%LOCALAPPDATA%\AnalyseTool\extensions\Sheets.tab" "D:\bim-buttons\Sheets.tab" /MIR /XD .git bin obj .editor
+  ```
+
+- **A colleague** opens the profile › **Packages and GitHub** › **Add from GitHub…**, pastes the link, sees the buttons and
+  confirms that they trust the author. The buttons are compiled on their computer and only run there: to change one, they copy
+  its folder into a tab of their own.
+- **Every push to the branch is an update.** AnalyseTool asks once a day and shows **Update**. To publish only what is ready,
+  give the link of a branch: `https://github.com/<owner>/<repository>/tree/stable`. A folder works too (`/tree/main/revit`).
+- An update that does not compile keeps the last good build running. A button whose id the colleague has already is skipped.
+- Never push a password or a key: the repository is public. Private repositories do not work yet.
+
+### 10.2 An extension with a `plugin.json`: a package
 
 **Build the package.** For C# extensions built against the SDK package, the SDK ships the
 pipeline:
@@ -869,11 +896,11 @@ dotnet build -t:PackExtension
 
 It builds the project for Revit 2025/2026/2027 (narrow it with `-p:AnalyseToolPackYears=2025;2026`),
 lays out per-year DLLs in year subfolders with `plugin.json` / UI / assets at the root, and zips
-it to `artifacts/<id>-<version>.zip` — the format your users install in the pane › profile › **Packages** ›
-**Install** (a file or a repository). UI-only extensions need no build at all: zip the folder.
+it to `artifacts/<id>-<version>.zip` — the format your users install in the pane › profile › **Packages and GitHub** ›
+**Install a package**. UI-only extensions need no build at all: zip the folder.
 
-> **Not in 2.0 yet**: packages of a tab or a button folder (share those through a team folder in Folders of buttons),
-> and update checks and the catalog below — the manifest fields are read, the pane does not act on them yet.
+> **Not in 2.0 yet**: a zip of a tab or a button folder (share those by a link, §10.1, or through a team folder in Folders of buttons),
+> and update checks for packages and the catalog below — the manifest fields are read, the pane does not act on them yet.
 
 **`plugin.json` owns the version.** It travels inside the package and is what the installed
 extension reports; a git tag lives only in your repository. Bump `version` there and let the tag

@@ -90,7 +90,7 @@ public sealed partial class ExtensionManager(ExtensionHost host, ExtensionCatalo
     /// </summary>
     public async Task<ExtensionState> AddButtonAsync(string id, string name, string? description, ExtensionTemplate template, CancellationToken cancellationToken, string? tab = null, string? panel = null)
     {
-        var state = Get(id);
+        var state = Changeable(id);
         var descriptor = state.Descriptor;
         if (string.IsNullOrWhiteSpace(name))
         {
@@ -562,13 +562,26 @@ public sealed partial class ExtensionManager(ExtensionHost host, ExtensionCatalo
     /// <summary>An extension of the user's own folders: not a package, so its plugin.json is theirs to change.</summary>
     private ExtensionDescriptor Own(string id)
     {
-        var descriptor = Get(id).Descriptor;
+        var descriptor = Changeable(id).Descriptor;
         if (descriptor.Zone != ExtensionZone.Dev)
         {
             throw new CommandException(ExtensionErrorCodes.Invalid, $"'{id}' is an installed package: its next update would undo the change.");
         }
 
         return descriptor;
+    }
+
+    /// <summary>An extension whose files may change here: buttons from GitHub only run, their author changes them.</summary>
+    private ExtensionState Changeable(string id)
+    {
+        var state = Get(id);
+        return state.Descriptor.Zone == ExtensionZone.GitHub ? throw Shared(id, state.Descriptor.Directory) : state;
+    }
+
+    private CommandException Shared(string id, string directory)
+    {
+        return new CommandException(ExtensionErrorCodes.ExtensionManaged,
+            $"'{id}' comes from GitHub ({paths.RepositoryOf(directory)}) and only runs here: its author changes it, and an update would undo a change. To change it, copy its folder into a tab of your own.");
     }
 
     private void SaveChange(ExtensionDescriptor descriptor, string message)
@@ -616,7 +629,7 @@ public sealed partial class ExtensionManager(ExtensionHost host, ExtensionCatalo
     /// <returns>Where the folder went.</returns>
     public async Task<string> RemoveAsync(string id)
     {
-        var state = Get(id);
+        var state = Changeable(id);
         await host.UnloadAsync(id).ConfigureAwait(false);
         var trash = Path.Combine(paths.ProfileRoot, "trash", $"{ExtensionBuilder.AssemblyName(id)}-{DateTime.Now:yyyyMMdd-HHmmss}");
         Directory.CreateDirectory(Path.GetDirectoryName(trash)!);
@@ -675,6 +688,7 @@ public sealed partial class ExtensionManager(ExtensionHost host, ExtensionCatalo
     /// <summary>Writes a text file of an extension; the folder watcher then reloads it. Returns the compiler's verdict for a source.</summary>
     public async Task<ExtensionState?> WriteFileAsync(string id, string path, string content, CancellationToken cancellationToken)
     {
+        Changeable(id);
         var full = Resolve(id, path);
         Directory.CreateDirectory(Path.GetDirectoryName(full)!);
         await File.WriteAllTextAsync(full, content, cancellationToken).ConfigureAwait(false);
@@ -685,6 +699,7 @@ public sealed partial class ExtensionManager(ExtensionHost host, ExtensionCatalo
     /// <summary>Deletes a file of an extension.</summary>
     public async Task<ExtensionState?> DeleteFileAsync(string id, string path, CancellationToken cancellationToken)
     {
+        Changeable(id);
         var full = Resolve(id, path);
         if (!File.Exists(full))
         {
@@ -722,14 +737,14 @@ public sealed partial class ExtensionManager(ExtensionHost host, ExtensionCatalo
     /// <summary>Saves the current files as a version.</summary>
     public ExtensionVersion? SaveVersion(string id, string? message)
     {
-        var state = Get(id);
+        var state = Changeable(id);
         return history.SaveVersion(state.Descriptor.Directory, Author, message ?? "", IgnoreFor(state.Descriptor));
     }
 
     /// <summary>Brings back a version (of the whole extension or one file) and loads the result.</summary>
     public async Task<ExtensionVersion?> RestoreAsync(string id, string versionId, string? file, CancellationToken cancellationToken)
     {
-        var state = Get(id);
+        var state = Changeable(id);
         var version = history.Restore(state.Descriptor.Directory, Author, versionId, file);
         await host.ReloadAsync(id, cancellationToken).ConfigureAwait(false);
         return version;
@@ -738,7 +753,7 @@ public sealed partial class ExtensionManager(ExtensionHost host, ExtensionCatalo
     /// <summary>Pins the extension to a version — it runs that version's code whatever the files say — or unpins it.</summary>
     public async Task<ExtensionState?> PinAsync(string id, string? versionId, CancellationToken cancellationToken)
     {
-        var state = Get(id);
+        var state = Changeable(id);
         if (versionId is not null)
         {
             if (state.Descriptor.Kind != ExtensionKind.Source)
@@ -833,7 +848,7 @@ public sealed partial class ExtensionManager(ExtensionHost host, ExtensionCatalo
     ///     Moves a folder, trying again for a moment when it is held: an antivirus or the indexer opens the files of a folder
     ///     that was just written and briefly denies the move.
     /// </summary>
-    private static void MoveWithRetry(string from, string to)
+    internal static void MoveWithRetry(string from, string to)
     {
         for (var attempt = 1; ; attempt++)
         {
@@ -849,7 +864,7 @@ public sealed partial class ExtensionManager(ExtensionHost host, ExtensionCatalo
         }
     }
 
-    private static void DeleteDirectory(string directory)
+    internal static void DeleteDirectory(string directory)
     {
         if (!Directory.Exists(directory))
         {
@@ -889,7 +904,7 @@ public sealed partial class ExtensionManager(ExtensionHost host, ExtensionCatalo
         return first is ".git" or "bin" or "obj" or ".vs" or ".editor" or "node_modules";
     }
 
-    private static void CopyDirectory(string source, string target)
+    internal static void CopyDirectory(string source, string target)
     {
         foreach (var directory in Directory.EnumerateDirectories(source, "*", SearchOption.AllDirectories))
         {

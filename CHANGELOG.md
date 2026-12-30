@@ -2,6 +2,7 @@
 
 ## [2.2.0] / unreleased
 
+- 🤝 **Buttons from GitHub**: profile › Packages and GitHub › **Add from GitHub…** takes the link to a public repository of tabs (or a branch or a folder of it), shows which buttons come and, once you trust the author, installs them — no git, no account. They only run here, their author changes them; when the repository has something newer, a dot on your initials and an **Update** button say so.
 - 🚦 **The severity of a model test counts**: a failing `Error` is red, a `Warning` orange, an `Info` blue. They are counted apart, the worst tests come first, and a tile shows a red dot only for what must be fixed. Tests without a severity are errors, as before.
 
 ## [2.1.0] / 2026-11-21

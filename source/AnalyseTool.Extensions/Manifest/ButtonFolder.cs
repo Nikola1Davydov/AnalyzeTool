@@ -21,6 +21,9 @@ public sealed record ExtensionPanel(string Name, string Directory, IReadOnlyList
 /// <param name="Panels">The panels in order.</param>
 public sealed record ExtensionTab(string Id, string Name, string Directory, IReadOnlyList<ExtensionPanel> Panels)
 {
+    /// <summary>Who owns it: the user, or a repository on GitHub.</summary>
+    public Storage.ExtensionZone Zone { get; init; } = Storage.ExtensionZone.Dev;
+
     /// <summary>The start of the extension id of each of its buttons: the id without <c>.tab</c>.</summary>
     public string Prefix => Id[..^ButtonFolder.TabSuffix.Length];
 

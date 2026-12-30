@@ -22,7 +22,9 @@ public sealed partial class ExtensionManager
     /// <summary>Finds a tab of the user or throws <see cref="ExtensionErrorCodes.ExtensionNotFound" />.</summary>
     public ExtensionTab GetTab(string id)
     {
-        return catalog.FindTab(id) ?? throw new CommandException(ExtensionErrorCodes.ExtensionNotFound, $"There is no tab '{id}'.");
+        return catalog.FindTab(id) ?? throw (catalog.FindTab(id, ExtensionZone.GitHub) is { } shared
+            ? Shared(id, shared.Directory)
+            : new CommandException(ExtensionErrorCodes.ExtensionNotFound, $"There is no tab '{id}'."));
     }
 
     /// <summary>Whether the user has a tab on (all its buttons load).</summary>
@@ -286,7 +288,8 @@ public sealed partial class ExtensionManager
     /// <summary>Turns a whole tab on or off: its buttons stay as they are, they just do not load while it is off.</summary>
     public async Task<ExtensionTab> SetTabEnabledAsync(string tabId, bool enabled, CancellationToken cancellationToken)
     {
-        var tab = GetTab(tabId);
+        // A tab from GitHub too: whether it loads is the user's choice, not a change of its files
+        var tab = catalog.FindTab(tabId, ExtensionZone.GitHub) ?? GetTab(tabId);
         store.SetEnabled(tab.Id, enabled);
         await host.ReloadAllAsync(cancellationToken).ConfigureAwait(false);
         return tab;

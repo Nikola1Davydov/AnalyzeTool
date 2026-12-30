@@ -109,7 +109,7 @@ export function HowItWorks() {
         version: ✎ › «Code, files and versions…» shows, compares and restores them.
       </Step>
       <Step picture={<span className="guide-avatar">NI</span>} title="Your profile">
-        Top right: statistics of your buttons, packages (.zip extensions others shared), AI clients (what to paste into Claude Code,
+        Top right: statistics of your buttons, packages and GitHub (buttons others share, by a link or as a .zip), AI clients (what to paste into Claude Code,
         Codex, Cursor…), the folders of buttons, report a bug, about, tile size and theme.
       </Step>
     </div>

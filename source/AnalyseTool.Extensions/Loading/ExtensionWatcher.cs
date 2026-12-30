@@ -42,7 +42,8 @@ public sealed partial class ExtensionWatcher(ExtensionHost host, ExtensionPaths 
             }
 
             _watchers.Clear();
-            foreach (var root in paths.GetRoots())
+            // Buttons from GitHub only run here: an update loads them itself
+            foreach (var root in paths.GetRoots().Where(root => root.Zone != ExtensionZone.GitHub))
             {
                 try
                 {

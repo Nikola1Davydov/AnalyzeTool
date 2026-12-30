@@ -187,14 +187,14 @@ function FoldersSection() {
                     </Link>
                     <span className="badges list-badges">
                       <Badge appearance="outline" size="small" color={root.zone === "Dev" ? "brand" : "informative"}>
-                        {root.zone === "Dev" ? "yours" : "installed"}
+                        {root.zone === "Dev" ? "yours" : root.zone === "GitHub" ? "from GitHub" : "installed"}
                       </Badge>
                       {root.isDefault && (
                         <Badge appearance="tint" size="small" color="subtle">
                           built-in
                         </Badge>
                       )}
-                      {root.zone !== "Dev" && <span className="muted small">packages are installed here</span>}
+                      {root.zone === "Managed" && <span className="muted small">packages are installed here</span>}
                     </span>
                     {root.zone === "Dev" && (
                       <Radio

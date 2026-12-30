@@ -620,6 +620,34 @@ git tag v1.0.0 && git push --tags            # and on GitHub, with a Release att
 The tag must match `version` in `plugin.json`; `PackExtension` fails the build otherwise, because a
 mismatch would leave the update badge permanently wrong.
 
+### 7.0b Sharing tabs by a link to GitHub
+
+A tab is shared by pushing its folders to a public GitHub repository:
+
+```
+<repository>\
+    Sheets.tab\Numbering.panel\Renumber.pushbutton\...
+    Rooms.tab\...
+    bep-office.tests\...        model tests come along too
+```
+
+- **Push the files without the `.git` of the button folders.** Every button has a history of its own, and git pushes a folder
+  with a `.git` in it as an empty link. Copy the tab into the clone of the repository, again before every push:
+
+  ```
+  robocopy "%LOCALAPPDATA%\AnalyseTool\extensions\Sheets.tab" "D:\bim-buttons\Sheets.tab" /MIR /XD .git bin obj .editor
+  ```
+
+- **A colleague** opens the profile › **Packages and GitHub** › **Add from GitHub…**, pastes the link, sees the buttons and
+  confirms that they trust the author. The buttons are compiled on their computer and only run there: to change one, they copy
+  its folder into a tab of their own.
+- **Every push to the branch is an update.** AnalyseTool asks once a day and shows **Update**. To publish only what is ready,
+  give the link of a branch: `https://github.com/<owner>/<repository>/tree/stable`. A folder works too (`/tree/main/revit`).
+- An update that does not compile keeps the last good build running. A button whose id the colleague has already is skipped.
+- Never push a password or a key: the repository is public. Private repositories do not work yet.
+- **For an agent**: the commands behind this are not over MCP — adding someone's code is the user's decision. An extension of
+  zone `GitHub` is read-only (`extension_managed`): offer a copy in a tab of the user instead.
+
 ### 7.1 Publish (optional)
 
 For C# extensions built against the `AnalyseTool.Sdk` NuGet package, the SDK ships the whole
