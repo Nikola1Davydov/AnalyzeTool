@@ -1,4 +1,5 @@
 using System.IO;
+using AnalyseTool.Extensions;
 using AnalyseTool.Extensions.Authoring;
 using AnalyseTool.Extensions.Testing;
 using AnalyseTool.Hosting.Commands;
@@ -250,6 +251,33 @@ public sealed class ModelTestLoadingTests
             // The user's suites go into folders of their own: the shipped one is AnalyseTool's
             await Assert.That(add).Throws<CommandException>();
         }
+    }
+
+    [Test]
+    public async Task BundledTests_AreNeverChanged()
+    {
+        using var environment = new ExtensionTestEnvironment();
+        BundledModelTests.Install(environment.Paths, "2.1.0");
+        await environment.Host.ReloadAllAsync(CancellationToken.None);
+        var manager = environment.Manager;
+        var health = Path.Combine(environment.Paths.BundledRoot, BundledModelTests.FolderName, "src", "ModelHealth.cs");
+        var shipped = File.ReadAllText(health);
+
+        Func<Task>[] changes =
+        [
+            () => manager.WriteFileAsync(BundledModelTests.Id, "src/ModelHealth.cs", "// changed", CancellationToken.None),
+            () => manager.DeleteFileAsync(BundledModelTests.Id, "src/ModelHealth.cs", CancellationToken.None),
+            () => manager.PinAsync(BundledModelTests.Id, null, CancellationToken.None),
+            () => manager.RemoveAsync(BundledModelTests.Id)
+        ];
+
+        foreach (var change in changes)
+        {
+            var refused = await Assert.ThrowsAsync<CommandException>(change);
+            await Assert.That(refused!.Code).IsEqualTo(ExtensionErrorCodes.ExtensionManaged);
+        }
+
+        await Assert.That(File.ReadAllText(health)).IsEqualTo(shipped);
     }
 
     [Test]

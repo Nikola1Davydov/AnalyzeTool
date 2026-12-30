@@ -74,6 +74,12 @@ public sealed class ExtensionPaths(string profileRoot, OrganizationPolicy? polic
     /// <summary>Gets the folder of what AnalyseTool ships itself, written at start: a part of the add-in, so no rule about the user's own buttons concerns it.</summary>
     public string BundledRoot => Path.Combine(ProfileRoot, "extensions-bundled");
 
+    /// <summary>Whether a folder is one AnalyseTool ships (in <see cref="BundledRoot" />): nothing but AnalyseTool writes there.</summary>
+    public bool IsBundled(string directory)
+    {
+        return Path.GetFullPath(directory).StartsWith(Path.GetFullPath(BundledRoot) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+    }
+
     /// <summary>The folder of <see cref="GitHubRoot" /> for downloads and swaps: no root of extensions.</summary>
     internal const string GitHubWorkFolder = ".work";
 
